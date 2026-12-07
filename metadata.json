@@ -1,0 +1,6 @@
+{
+  "name": "EduReach",
+  "description": "Your Gateway to Quality Education — Educational platform connecting students with scholarships, learning resources, and academic progress tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

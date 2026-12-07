@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student account profile and academic metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "courseOfStudy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "academicLevel": {
+          "type": "string",
+          "enum": ["High School", "Undergraduate", "Postgraduate", "Doctoral"],
+          "maxLength": 40
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "notificationsEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "email", "institution", "courseOfStudy", "academicLevel", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "SavedScholarship": {
+      "title": "SavedScholarship",
+      "description": "Bookmark record linking a student to a saved scholarship.",
+      "type": "object",
+      "properties": {
+        "scholarshipId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["scholarshipId", "userId", "title", "provider", "savedAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Tracks completed lessons and progress percentage for a learning resource.",
+      "type": "object",
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedLessonIds": {
+          "type": "array"
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["resourceId", "userId", "completedLessonIds", "progressPercent", "updatedAt"]
+    },
+    "StudentNotification": {
+      "title": "StudentNotification",
+      "description": "Student notification for scholarship deadlines, learning reminders, or announcements.",
+      "type": "object",
+      "properties": {
+        "notificationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["scholarship", "learning", "announcement"],
+          "maxLength": 32
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["notificationId", "userId", "title", "message", "category", "read", "createdAt"]
+    },
+    "Scholarship": {
+      "title": "Scholarship",
+      "description": "Educational scholarship opportunity record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "fundingType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "deadline": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "academicLevel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "eligibility": {
+          "type": "array"
+        },
+        "officialUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "featured": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "title", "provider", "category", "fundingType", "amount", "deadline", "academicLevel", "country", "summary", "eligibility", "officialUrl", "featured"]
+    },
+    "LearningResource": {
+      "title": "LearningResource",
+      "description": "Course, reading material, or video learning resource.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "format": {
+          "type": "string",
+          "enum": ["Course", "Reading", "Video"],
+          "maxLength": 30
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "instructor": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "lessonsCount": {
+          "type": "number"
+        }
+      },
+      "required": ["id", "title", "category", "format", "duration", "instructor", "description", "lessonsCount"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student profile documents keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/savedScholarships/{scholarshipId}": {
+      "schema": { "$ref": "#/entities/SavedScholarship" },
+      "description": "Scholarships bookmarked by a specific student."
+    },
+    "/users/{userId}/learningProgress/{resourceId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "Lesson completion progress for a specific student."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/StudentNotification" },
+      "description": "Personalized notifications for a specific student."
+    },
+    "/scholarships/{scholarshipId}": {
+      "schema": { "$ref": "#/entities/Scholarship" },
+      "description": "Public catalog of educational scholarships."
+    },
+    "/learningResources/{resourceId}": {
+      "schema": { "$ref": "#/entities/LearningResource" },
+      "description": "Catalog of educational courses, reading guides, and video lessons."
+    }
+  }
+}
