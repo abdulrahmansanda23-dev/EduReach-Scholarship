@@ -2,7 +2,9 @@ package com.edureach.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
@@ -16,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.edureach.app.model.AcademicLevel
 import com.edureach.app.ui.theme.AccentBlue
 import com.edureach.app.ui.theme.NavyPrimary
 import com.edureach.app.ui.theme.TextSecondary
@@ -94,16 +97,40 @@ fun OnboardingScreen(onComplete: () -> Unit) {
     }
 }
 
+private enum class AuthSubMode { LOGIN, REGISTER, FORGOT }
+
 @Composable
 fun AuthScreen(
     errorMessage: String?,
+    statusMessage: String?,
+    requiresEmailVerification: Boolean,
+    isSupabaseConfigured: Boolean,
     onLogin: (String, String) -> Unit,
-    onRegister: (String, String, String, String) -> Unit,
-    onDemoMode: () -> Unit
+    onRegister: (
+        fullName: String,
+        email: String,
+        phoneNumber: String,
+        institution: String,
+        department: String,
+        courseOfStudy: String,
+        academicLevel: AcademicLevel,
+        stateOfOrigin: String,
+        password: String,
+        confirmPassword: String
+    ) -> Unit,
+    onResendVerification: () -> Unit,
+    onSendPasswordReset: (String) -> Unit,
+    onDemoMode: (Boolean) -> Unit
 ) {
-    var isRegister by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(AuthSubMode.LOGIN) }
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
+    var institution by remember { mutableStateOf("Partner University") }
+    var department by remember { mutableStateOf("Faculty of Computing") }
+    var courseOfStudy by remember { mutableStateOf("B.Sc. Computer Science") }
+    var academicLevel by remember { mutableStateOf(AcademicLevel.UNDERGRADUATE) }
+    var stateOfOrigin by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -111,27 +138,89 @@ fun AuthScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            if (isRegister) "Create Student Account" else "Welcome to EduReach",
+            when (mode) {
+                AuthSubMode.REGISTER -> "Create Student Account"
+                AuthSubMode.FORGOT -> "Reset Password"
+                AuthSubMode.LOGIN -> "Welcome to EduReach"
+            },
             style = MaterialTheme.typography.headlineLarge
         )
         Spacer(modifier = Modifier.height(16.dp))
 
         if (errorMessage != null) {
             Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+        if (statusMessage != null) {
+            Text(statusMessage, color = AccentBlue, style = MaterialTheme.typography.bodyMedium)
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+        if (requiresEmailVerification) {
+            TextButton(onClick = onResendVerification) {
+                Text("Resend Verification Email")
+            }
         }
 
-        if (isRegister) {
+        if (mode == AuthSubMode.REGISTER) {
             OutlinedTextField(
                 value = fullName,
                 onValueChange = { fullName = it },
                 label = { Text("Full Name") },
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = phoneNumber,
+                onValueChange = { phoneNumber = it },
+                label = { Text("Phone Number (Optional)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = institution,
+                onValueChange = { institution = it },
+                label = { Text("Institution") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = department,
+                onValueChange = { department = it },
+                label = { Text("Department") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = courseOfStudy,
+                onValueChange = { courseOfStudy = it },
+                label = { Text("Course of Study") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = stateOfOrigin,
+                onValueChange = { stateOfOrigin = it },
+                label = { Text("State of Origin") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AcademicLevel.entries.forEach { lvl ->
+                    FilterChip(
+                        selected = academicLevel == lvl,
+                        onClick = { academicLevel = lvl },
+                        label = { Text(lvl.label) }
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(10.dp))
         }
 
@@ -143,23 +232,25 @@ fun AuthScreen(
         )
         Spacer(modifier = Modifier.height(10.dp))
 
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Password") },
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                        contentDescription = "Toggle password visibility"
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (mode != AuthSubMode.FORGOT) {
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password") },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = "Toggle password visibility"
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
-        if (isRegister) {
+        if (mode == AuthSubMode.REGISTER) {
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedTextField(
                 value = confirmPassword,
@@ -173,30 +264,71 @@ fun AuthScreen(
         Spacer(modifier = Modifier.height(18.dp))
         Button(
             onClick = {
-                if (isRegister) onRegister(fullName, email, password, confirmPassword)
-                else onLogin(email, password)
+                when (mode) {
+                    AuthSubMode.REGISTER -> onRegister(
+                        fullName,
+                        email,
+                        phoneNumber,
+                        institution,
+                        department,
+                        courseOfStudy,
+                        academicLevel,
+                        stateOfOrigin,
+                        password,
+                        confirmPassword
+                    )
+                    AuthSubMode.FORGOT -> onSendPasswordReset(email)
+                    AuthSubMode.LOGIN -> onLogin(email, password)
+                }
             },
             modifier = Modifier.fillMaxWidth().height(50.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary)
         ) {
-            Text(if (isRegister) "Create Account" else "Sign In")
+            Text(
+                when (mode) {
+                    AuthSubMode.REGISTER -> "Create Account"
+                    AuthSubMode.FORGOT -> "Send Reset Link"
+                    AuthSubMode.LOGIN -> "Sign In"
+                }
+            )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (mode == AuthSubMode.LOGIN) {
+            TextButton(
+                onClick = { mode = AuthSubMode.FORGOT },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text("Forgot Password?")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
-            onClick = onDemoMode,
+            onClick = { onDemoMode(false) },
             modifier = Modifier.fillMaxWidth().height(48.dp),
             shape = RoundedCornerShape(14.dp)
         ) {
             Text("Explore Student Workspace")
         }
 
+        if (!isSupabaseConfigured) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(
+                onClick = { onDemoMode(true) },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Preview Administrator Dashboard")
+            }
+        }
+
         TextButton(
-            onClick = { isRegister = !isRegister },
+            onClick = {
+                mode = if (mode == AuthSubMode.REGISTER) AuthSubMode.LOGIN else AuthSubMode.REGISTER
+            },
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
-            Text(if (isRegister) "Already have an account? Sign In" else "New student? Register")
+            Text(if (mode == AuthSubMode.REGISTER) "Already have an account? Sign In" else "New student? Register")
         }
     }
 }

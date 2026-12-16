@@ -1,13 +1,17 @@
 import React from 'react';
 import {
+  AlertTriangle,
   Award,
   Bell,
   Bookmark,
   BookOpen,
   GraduationCap,
   Home,
+  RefreshCw,
   Settings,
+  ShieldCheck,
   User,
+  X,
 } from 'lucide-react';
 import { useEduReach } from '../context/EduReachContext';
 import { MainTab } from '../types/edureach';
@@ -15,6 +19,7 @@ import { HomeDashboard } from './HomeDashboard';
 import { ScholarshipsModule } from './ScholarshipsModule';
 import { LearningModule } from './LearningModule';
 import { ProfileModule } from './ProfileModule';
+import { AdminDashboard } from './AdminDashboard';
 import {
   AboutEduReachScreen,
   EditProfileScreen,
@@ -26,7 +31,7 @@ import {
   SettingsScreen,
 } from './DetailAndUtilityScreens';
 
-const NAV_ITEMS: { id: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [
+const BASE_NAV_ITEMS: { id: MainTab; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'scholarships', label: 'Scholarships', icon: Award },
   { id: 'learning', label: 'Learning', icon: BookOpen },
@@ -42,9 +47,17 @@ export const MainShell: React.FC = () => {
     notifications,
     savedScholarshipIds,
     profile,
+    workspaceLoading,
+    workspaceError,
+    clearWorkspaceError,
+    refreshSession,
   } = useEduReach();
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const navItems =
+    profile.role === 'admin'
+      ? [...BASE_NAV_ITEMS, { id: 'admin' as MainTab, label: 'Admin', icon: ShieldCheck }]
+      : BASE_NAV_ITEMS;
 
   const handleNavClick = (tab: MainTab) => {
     setOverlay({ type: 'none' });
@@ -77,6 +90,7 @@ export const MainShell: React.FC = () => {
       return <AboutEduReachScreen />;
     }
 
+    if (activeTab === 'admin' && profile.role === 'admin') return <AdminDashboard />;
     if (activeTab === 'scholarships') return <ScholarshipsModule />;
     if (activeTab === 'learning') return <LearningModule />;
     if (activeTab === 'profile') return <ProfileModule />;
@@ -98,7 +112,7 @@ export const MainShell: React.FC = () => {
           </div>
 
           <nav aria-label="Primary navigation" className="space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = overlay.type === 'none' && activeTab === item.id;
               return (
@@ -212,16 +226,59 @@ export const MainShell: React.FC = () => {
       {/* Main Content Area */}
       <main className="flex-1 lg:pl-64 pb-24 lg:pb-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+          {workspaceLoading && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mb-4 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-medium text-[#142B52] dark:text-slate-200 flex items-center gap-2"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-[#3D52D5] animate-spin" aria-hidden="true" />
+              <span>Syncing workspace data...</span>
+            </div>
+          )}
+
+          {workspaceError && (
+            <div
+              role="alert"
+              className="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 flex flex-wrap items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="leading-relaxed">{workspaceError}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void refreshSession()}
+                  className="min-h-[34px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retry</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={clearWorkspaceError}
+                  aria-label="Dismiss alert"
+                  className="min-w-[34px] min-h-[34px] rounded-lg hover:bg-red-100 dark:hover:bg-red-900/50 flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {renderMainContent()}
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation Bar (4 destinations) */}
+      {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Bottom navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 items-center px-1"
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 grid ${
+          navItems.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
+        } items-center px-1`}
       >
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = overlay.type === 'none' && activeTab === item.id;
           return (

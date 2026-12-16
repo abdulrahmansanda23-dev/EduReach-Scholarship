@@ -9,6 +9,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'Undergraduate',
     fundingType: 'Full Tuition + Stipend',
     amount: 'Full Tuition + Living Allowance',
+    openingDate: '2026-10-01',
     deadline: '2027-03-15',
     academicLevel: 'Undergraduate',
     country: 'Nigeria & Partner Universities',
@@ -21,6 +22,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'Personal statement outlining academic and community impact goals',
     ],
     officialUrl: 'https://www.unesco.org/en/education',
+    publicationStatus: 'published',
     featured: true,
   },
   {
@@ -31,6 +33,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'STEM',
     fundingType: 'Tuition Waiver',
     amount: 'Annual Tuition Grant',
+    openingDate: '2026-10-15',
     deadline: '2027-02-28',
     academicLevel: 'Undergraduate',
     country: 'Nigeria',
@@ -42,6 +45,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'Endorsement from institution Student Affairs or Dean of Faculty',
     ],
     officialUrl: 'https://sdgs.un.org/goals/goal4',
+    publicationStatus: 'published',
     featured: true,
   },
   {
@@ -52,6 +56,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'Leadership',
     fundingType: 'Full Tuition + Stipend',
     amount: '$12,000 / year',
+    openingDate: '2026-11-01',
     deadline: '2027-04-10',
     academicLevel: 'Undergraduate',
     country: 'Multi-Region Partner Universities',
@@ -63,6 +68,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'Short essay on advancing SDG 4 Quality Education locally',
     ],
     officialUrl: 'https://www.unesco.org/en/education',
+    publicationStatus: 'published',
     featured: true,
   },
   {
@@ -73,6 +79,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'STEM',
     fundingType: 'Full Tuition + Stipend',
     amount: '$28,000 / year',
+    openingDate: '2026-11-15',
     deadline: '2027-03-30',
     academicLevel: 'Undergraduate',
     country: 'United Kingdom & Europe',
@@ -84,6 +91,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'Two academic letters of recommendation',
     ],
     officialUrl: 'https://www.unesco.org/en/education',
+    publicationStatus: 'published',
     featured: false,
   },
   {
@@ -94,6 +102,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'Leadership',
     fundingType: 'Full Tuition + Stipend',
     amount: 'Full Funding + Travel',
+    openingDate: '2026-09-01',
     deadline: '2027-02-10',
     academicLevel: 'Postgraduate',
     country: 'United Kingdom',
@@ -104,6 +113,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'At least two years of documented leadership or volunteer experience',
     ],
     officialUrl: 'https://www.chevening.org/',
+    publicationStatus: 'published',
     featured: false,
   },
   {
@@ -114,7 +124,8 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
     category: 'Research',
     fundingType: 'Research Grant',
     amount: '€1,300 / month + Lab Grant',
-    deadline: '2027-01-30',
+    openingDate: '2026-08-15',
+    deadline: '2026-01-30',
     academicLevel: 'Doctoral',
     country: 'Germany',
     summary:
@@ -124,6 +135,7 @@ export const DEMO_SCHOLARSHIPS: Scholarship[] = [
       'Detailed 5-page research proposal with timeline',
     ],
     officialUrl: 'https://www.daad.de/en/',
+    publicationStatus: 'published',
     featured: false,
   },
 ];

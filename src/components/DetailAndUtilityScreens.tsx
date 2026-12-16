@@ -14,6 +14,8 @@ import { AcademicLevel } from '../types/edureach';
 import {
   calculateResourceProgress,
   formatDeadlineLabel,
+  isScholarshipExpired,
+  sanitizeHttpUrl,
   validateProfileUpdate,
 } from '../utils/edureachLogic';
 
@@ -46,6 +48,8 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
   }
 
   const isSaved = savedScholarshipIds.includes(scholarship.id);
+  const expired = isScholarshipExpired(scholarship.deadline);
+  const safeOfficialUrl = sanitizeHttpUrl(scholarship.officialUrl);
 
   return (
     <div className="space-y-6">
@@ -86,6 +90,12 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
           </p>
         </div>
 
+        {expired && (
+          <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs font-medium text-red-700 dark:text-red-300">
+            Expired / Closed — The application deadline ({formatDeadlineLabel(scholarship.deadline)}) has passed.
+          </div>
+        )}
+
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 py-4 border-y border-slate-100 dark:border-slate-800">
           <div>
             <p className="text-xs text-[#7B8794] dark:text-slate-400">Award Value</p>
@@ -94,9 +104,11 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
             </p>
           </div>
           <div>
-            <p className="text-xs text-[#7B8794] dark:text-slate-400">Deadline</p>
-            <p className="text-sm font-semibold text-[#142B52] dark:text-white tabular-nums mt-0.5">
-              {formatDeadlineLabel(scholarship.deadline)}
+            <p className="text-xs text-[#7B8794] dark:text-slate-400">Application Window</p>
+            <p className={`text-sm font-semibold tabular-nums mt-0.5 ${expired ? 'text-red-600 dark:text-red-400' : 'text-[#142B52] dark:text-white'}`}>
+              {scholarship.openingDate
+                ? `${formatDeadlineLabel(scholarship.openingDate)} – ${formatDeadlineLabel(scholarship.deadline)}`
+                : `Due ${formatDeadlineLabel(scholarship.deadline)}`}
             </p>
           </div>
           <div>
@@ -152,17 +164,19 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
           </div>
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row gap-3">
-          <a
-            href={scholarship.officialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[48px] px-6 rounded-xl bg-[#142B52] hover:bg-[#1d3b6f] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
-          >
-            <span>Open Official Application Portal</span>
-            <ExternalLink className="w-4 h-4" aria-hidden="true" />
-          </a>
-        </div>
+        {safeOfficialUrl && (
+          <div className="pt-2 flex flex-col sm:flex-row gap-3">
+            <a
+              href={safeOfficialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] px-6 rounded-xl bg-[#142B52] hover:bg-[#1d3b6f] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Open Official Application Portal</span>
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </article>
     </div>
   );
@@ -258,7 +272,14 @@ export const SavedScholarshipsScreen: React.FC = () => {
 };
 
 export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourceId }) => {
-  const { learningResources, learningProgress, toggleLessonComplete, setOverlay } = useEduReach();
+  const {
+    learningResources,
+    savedResourceIds,
+    toggleSaveResource,
+    learningProgress,
+    toggleLessonComplete,
+    setOverlay,
+  } = useEduReach();
 
   const resource = learningResources.find((r) => r.id === resourceId);
   const [selectedLessonId, setSelectedLessonId] = useState<string>(
@@ -282,13 +303,15 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
 
   const completed = learningProgress[resource.id] ?? [];
   const pct = calculateResourceProgress(completed, resource.lessons.length);
+  const isSaved = savedResourceIds.includes(resource.id);
+  const safeResourceUrl = resource.resourceUrl ? sanitizeHttpUrl(resource.resourceUrl) : '';
   const activeLesson =
     resource.lessons.find((l) => l.id === selectedLessonId) ?? resource.lessons[0];
   const isLessonCompleted = activeLesson ? completed.includes(activeLesson.id) : false;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => setOverlay({ type: 'none' })}
@@ -298,9 +321,23 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
           <span>Back to Learning</span>
         </button>
 
-        <span className="text-xs font-semibold text-[#142B52] dark:text-white tabular-nums">
-          {pct}% Completed ({completed.length}/{resource.lessons.length})
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold text-[#142B52] dark:text-white tabular-nums">
+            {pct}% Completed ({completed.length}/{resource.lessons.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => toggleSaveResource(resource)}
+            className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              isSaved
+                ? 'bg-[#3D52D5]/10 border-[#3D52D5] text-[#142B52] dark:text-[#8EC5FF]'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-[#202B3C] dark:text-white'
+            }`}
+          >
+            <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#3D52D5] text-[#3D52D5]' : ''}`} />
+            <span>{isSaved ? 'Saved' : 'Save Resource'}</span>
+          </button>
+        </div>
       </div>
 
       <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6">
@@ -322,6 +359,19 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
             style={{ width: `${pct}%` }}
           />
         </div>
+        {safeResourceUrl && (
+          <div className="mt-4">
+            <a
+              href={safeResourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[42px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-2"
+            >
+              <span>Open Resource Material</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -449,37 +499,49 @@ export const NotificationsScreen: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-        {notifications.map((notif) => (
-          <div
-            key={notif.id}
-            className={`p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-              notif.read ? 'opacity-75' : ''
-            }`}
-          >
-            <div>
-              <p className="text-xs font-medium text-[#4A90E2] mb-1">
-                {notif.category} · {notif.timeLabel} · {notif.read ? 'Read' : 'Unread'}
-              </p>
-              <h2 className="text-sm font-semibold text-[#142B52] dark:text-white mb-1">
-                {notif.title}
-              </h2>
-              <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed">
-                {notif.message}
-              </p>
+      {notifications.length === 0 ? (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center">
+          <Bell className="w-8 h-8 text-[#4A90E2] mx-auto mb-3" aria-hidden="true" />
+          <h2 className="text-base font-semibold text-[#142B52] dark:text-white mb-1">
+            No notifications yet
+          </h2>
+          <p className="text-sm text-[#7B8794] dark:text-slate-400">
+            New scholarship alerts, application deadlines, and learning updates will appear here.
+          </p>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+          {notifications.map((notif) => (
+            <div
+              key={notif.id}
+              className={`p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                notif.read ? 'opacity-75' : ''
+              }`}
+            >
+              <div>
+                <p className="text-xs font-medium text-[#4A90E2] mb-1">
+                  {notif.category} · {notif.timeLabel} · {notif.read ? 'Read' : 'Unread'}
+                </p>
+                <h2 className="text-sm font-semibold text-[#142B52] dark:text-white mb-1">
+                  {notif.title}
+                </h2>
+                <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed">
+                  {notif.message}
+                </p>
+              </div>
+              {!notif.read && (
+                <button
+                  type="button"
+                  onClick={() => markNotificationRead(notif.id)}
+                  className="min-h-[44px] px-4 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-xs font-semibold text-[#142B52] dark:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 self-start sm:self-center"
+                >
+                  Mark read
+                </button>
+              )}
             </div>
-            {!notif.read && (
-              <button
-                type="button"
-                onClick={() => markNotificationRead(notif.id)}
-                className="min-h-[44px] px-4 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 text-xs font-semibold text-[#142B52] dark:text-white hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 self-start sm:self-center"
-              >
-                Mark read
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -488,19 +550,27 @@ export const EditProfileScreen: React.FC = () => {
   const { profile, updateStudentProfile, setOverlay } = useEduReach();
 
   const [fullName, setFullName] = useState(profile.fullName);
+  const [phoneNumber, setPhoneNumber] = useState(profile.phoneNumber ?? '');
   const [institution, setInstitution] = useState(profile.institution);
+  const [department, setDepartment] = useState(profile.department);
   const [courseOfStudy, setCourseOfStudy] = useState(profile.courseOfStudy);
   const [academicLevel, setAcademicLevel] = useState<AcademicLevel>(profile.academicLevel);
+  const [stateOfOrigin, setStateOfOrigin] = useState(profile.stateOfOrigin);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaveError(null);
     const validation = validateProfileUpdate({
       fullName,
+      phoneNumber,
       institution,
+      department,
       courseOfStudy,
       academicLevel,
+      stateOfOrigin,
     });
     if (Object.keys(validation).length > 0) {
       setErrors(validation as Record<string, string>);
@@ -511,11 +581,16 @@ export const EditProfileScreen: React.FC = () => {
     try {
       await updateStudentProfile({
         fullName,
+        phoneNumber,
         institution,
+        department,
         courseOfStudy,
         academicLevel,
+        stateOfOrigin,
       });
       setOverlay({ type: 'none' });
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Unable to save profile changes.');
     } finally {
       setSaving(false);
     }
@@ -541,48 +616,108 @@ export const EditProfileScreen: React.FC = () => {
         onSubmit={handleSave}
         className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 space-y-4"
       >
-        <div>
-          <label htmlFor="edit-fullname" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
-            Full Name
-          </label>
-          <input
-            id="edit-fullname"
-            type="text"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
-          />
-          {errors.fullName && <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>}
+        {saveError && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300"
+          >
+            {saveError}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="edit-fullname" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Full Name
+            </label>
+            <input
+              id="edit-fullname"
+              type="text"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.fullName && <p className="mt-1 text-xs text-red-600">{errors.fullName}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="edit-phone" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Phone Number
+            </label>
+            <input
+              id="edit-phone"
+              type="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              placeholder="+234 800 000 0000"
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.phoneNumber && <p className="mt-1 text-xs text-red-600">{errors.phoneNumber}</p>}
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="edit-institution" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
-            Institution
-          </label>
-          <input
-            id="edit-institution"
-            type="text"
-            value={institution}
-            onChange={(e) => setInstitution(e.target.value)}
-            className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
-          />
-          {errors.institution && <p className="mt-1 text-xs text-red-600">{errors.institution}</p>}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="edit-institution" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Institution
+            </label>
+            <input
+              id="edit-institution"
+              type="text"
+              value={institution}
+              onChange={(e) => setInstitution(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.institution && <p className="mt-1 text-xs text-red-600">{errors.institution}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="edit-department" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Department
+            </label>
+            <input
+              id="edit-department"
+              type="text"
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.department && <p className="mt-1 text-xs text-red-600">{errors.department}</p>}
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="edit-course" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
-            Course of Study
-          </label>
-          <input
-            id="edit-course"
-            type="text"
-            value={courseOfStudy}
-            onChange={(e) => setCourseOfStudy(e.target.value)}
-            className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
-          />
-          {errors.courseOfStudy && (
-            <p className="mt-1 text-xs text-red-600">{errors.courseOfStudy}</p>
-          )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="edit-course" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Course of Study
+            </label>
+            <input
+              id="edit-course"
+              type="text"
+              value={courseOfStudy}
+              onChange={(e) => setCourseOfStudy(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.courseOfStudy && (
+              <p className="mt-1 text-xs text-red-600">{errors.courseOfStudy}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="edit-state" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              State of Origin
+            </label>
+            <input
+              id="edit-state"
+              type="text"
+              value={stateOfOrigin}
+              onChange={(e) => setStateOfOrigin(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.stateOfOrigin && (
+              <p className="mt-1 text-xs text-red-600">{errors.stateOfOrigin}</p>
+            )}
+          </div>
         </div>
 
         <div>
@@ -624,16 +759,41 @@ export const EditProfileScreen: React.FC = () => {
 };
 
 export const SettingsScreen: React.FC = () => {
-  const { darkMode, toggleDarkMode, profile, updateStudentProfile, setOverlay } = useEduReach();
+  const {
+    darkMode,
+    toggleDarkMode,
+    profile,
+    updateStudentProfile,
+    deleteStudentAccount,
+    setOverlay,
+  } = useEduReach();
+
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const toggleNotificationsPref = async () => {
     await updateStudentProfile({
       fullName: profile.fullName,
+      phoneNumber: profile.phoneNumber,
       institution: profile.institution,
+      department: profile.department,
       courseOfStudy: profile.courseOfStudy,
       academicLevel: profile.academicLevel,
+      stateOfOrigin: profile.stateOfOrigin,
       notificationsEnabled: !profile.notificationsEnabled,
     });
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      await deleteStudentAccount();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Unable to delete account.');
+      setDeleting(false);
+    }
   };
 
   return (
@@ -713,6 +873,46 @@ export const SettingsScreen: React.FC = () => {
             EduReach connects students with educational opportunities, verified scholarships, and guided learning modules in alignment with United Nations Sustainable Development Goal 4 (Quality Education).
           </p>
         </div>
+
+        <div className="p-5 space-y-3">
+          <div>
+            <p className="text-sm font-semibold text-red-600 dark:text-red-400">
+              Delete Account
+            </p>
+            <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed mt-0.5">
+              Permanently remove your EduReach student account, saved scholarships, and learning progress.
+            </p>
+          </div>
+          {deleteError && <p className="text-xs text-red-600">{deleteError}</p>}
+          {!confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="min-h-[42px] px-4 rounded-xl border border-red-200 dark:border-red-900/60 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
+            >
+              Delete My Account
+            </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+                className="min-h-[42px] px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+              >
+                {deleting ? 'Deleting...' : 'Confirm Permanent Deletion'}
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+                className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium text-[#142B52] dark:text-white"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -751,7 +951,7 @@ export const HelpSupportScreen: React.FC = () => {
             How is my learning progress saved?
           </h2>
           <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed">
-            When you sign in with your EduReach account, completed lessons and saved scholarships sync automatically to Cloud Firestore.
+            When you sign in with your EduReach account, completed lessons, saved resources, and bookmarked scholarships sync securely to Supabase PostgreSQL.
           </p>
         </div>
       </div>

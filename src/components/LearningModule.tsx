@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, BookOpen, ChevronRight, FileText, PlayCircle, Search } from 'lucide-react';
+import { Award, Bookmark, BookOpen, ChevronRight, FileText, PlayCircle, Search } from 'lucide-react';
 import { useEduReach } from '../context/EduReachContext';
 import {
   calculateOverallProgress,
@@ -20,6 +20,8 @@ const CATEGORIES = [
 export const LearningModule: React.FC = () => {
   const {
     learningResources,
+    savedResourceIds,
+    toggleSaveResource,
     learningProgress,
     learningFormatFilter,
     setLearningFormatFilter,
@@ -29,18 +31,19 @@ export const LearningModule: React.FC = () => {
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
+  const [savedOnly, setSavedOnly] = useState(false);
 
   const overall = calculateOverallProgress(learningResources, learningProgress);
 
-  const filtered = useMemo(
-    () =>
-      filterLearningResources(learningResources, {
-        query,
-        category,
-        format: learningFormatFilter,
-      }),
-    [learningResources, query, category, learningFormatFilter]
-  );
+  const filtered = useMemo(() => {
+    const base = filterLearningResources(learningResources, {
+      query,
+      category,
+      format: learningFormatFilter,
+    });
+    if (!savedOnly) return base;
+    return base.filter((res) => savedResourceIds.includes(res.id));
+  }, [learningResources, query, category, learningFormatFilter, savedOnly, savedResourceIds]);
 
   const renderFormatIcon = (resFormat: string) => {
     if (resFormat === 'Video') return <PlayCircle className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />;
@@ -190,21 +193,37 @@ export const LearningModule: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Resource formats">
-          {FORMATS.map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              onClick={() => setLearningFormatFilter(fmt)}
-              className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                learningFormatFilter === fmt
-                  ? 'bg-[#3D52D5] text-white'
-                  : 'bg-[#F5F7FA] dark:bg-slate-800 text-[#7B8794] dark:text-slate-300 hover:text-[#142B52] dark:hover:text-white'
-              }`}
-            >
-              {fmt === 'All' ? 'All Formats' : fmt}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Resource formats">
+            {FORMATS.map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setLearningFormatFilter(fmt)}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  learningFormatFilter === fmt
+                    ? 'bg-[#3D52D5] text-white'
+                    : 'bg-[#F5F7FA] dark:bg-slate-800 text-[#7B8794] dark:text-slate-300 hover:text-[#142B52] dark:hover:text-white'
+                }`}
+              >
+                {fmt === 'All' ? 'All Formats' : fmt}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              savedOnly
+                ? 'bg-[#3D52D5] border-[#3D52D5] text-white'
+                : 'bg-[#F5F7FA] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-[#7B8794] dark:text-slate-300 hover:text-[#142B52] dark:hover:text-white'
+            }`}
+          >
+            <Bookmark className={`w-3.5 h-3.5 ${savedOnly ? 'fill-white' : ''}`} aria-hidden="true" />
+            <span>Saved Only ({savedResourceIds.length})</span>
+          </button>
         </div>
       </div>
 
@@ -232,6 +251,7 @@ export const LearningModule: React.FC = () => {
               setQuery('');
               setCategory('All');
               setLearningFormatFilter('All');
+              setSavedOnly(false);
             }}
             className="min-h-[44px] px-5 rounded-xl bg-[#3D52D5] text-white text-sm font-medium"
           >
@@ -243,17 +263,32 @@ export const LearningModule: React.FC = () => {
           {filtered.map((res) => {
             const completed = learningProgress[res.id] ?? [];
             const pct = calculateResourceProgress(completed, res.lessons.length);
+            const isSaved = savedResourceIds.includes(res.id);
             return (
               <article
                 key={res.id}
                 className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
               >
                 <div>
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF] mb-2">
-                    {renderFormatIcon(res.format)}
-                    <span>
-                      {res.format} · {res.levelLabel} · {res.duration}
-                    </span>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF]">
+                      {renderFormatIcon(res.format)}
+                      <span>
+                        {res.format} · {res.levelLabel} · {res.duration}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleSaveResource(res)}
+                      aria-label={isSaved ? `Remove ${res.title} from saved` : `Save ${res.title}`}
+                      className="min-w-[36px] min-h-[36px] -mt-1 -mr-1 flex items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <Bookmark
+                        className={`w-4 h-4 ${
+                          isSaved ? 'fill-[#3D52D5] text-[#3D52D5]' : 'text-[#7B8794]'
+                        }`}
+                      />
+                    </button>
                   </div>
                   <h3 className="text-base font-semibold text-[#142B52] dark:text-white leading-snug mb-1">
                     {res.title}

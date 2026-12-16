@@ -4,6 +4,7 @@ import { useEduReach } from '../context/EduReachContext';
 import {
   filterScholarships,
   formatDeadlineLabel,
+  isScholarshipExpired,
   sortScholarshipsByDeadline,
 } from '../utils/edureachLogic';
 
@@ -30,6 +31,8 @@ export const ScholarshipsModule: React.FC = () => {
   const [category, setCategory] = useState('All');
   const [academicLevel, setAcademicLevel] = useState('All');
   const [fundingType, setFundingType] = useState('All');
+  const [eligibilityQuery, setEligibilityQuery] = useState('');
+  const [hideExpired, setHideExpired] = useState(false);
   const [sortByDeadline, setSortByDeadline] = useState(true);
 
   const filtered = useMemo(() => {
@@ -38,15 +41,28 @@ export const ScholarshipsModule: React.FC = () => {
       category,
       academicLevel,
       fundingType,
+      eligibilityQuery,
+      hideExpired,
     });
     return sortByDeadline ? sortScholarshipsByDeadline(base) : base;
-  }, [scholarships, globalSearchQuery, category, academicLevel, fundingType, sortByDeadline]);
+  }, [
+    scholarships,
+    globalSearchQuery,
+    category,
+    academicLevel,
+    fundingType,
+    eligibilityQuery,
+    hideExpired,
+    sortByDeadline,
+  ]);
 
   const resetFilters = () => {
     setGlobalSearchQuery('');
+    setEligibilityQuery('');
     setCategory('All');
     setAcademicLevel('All');
     setFundingType('All');
+    setHideExpired(false);
   };
 
   return (
@@ -74,7 +90,7 @@ export const ScholarshipsModule: React.FC = () => {
       {/* Search & Filter Controls */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <div className="md:col-span-2 relative">
+          <div className="relative">
             <Search
               className="w-4 h-4 text-[#7B8794] absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
@@ -89,6 +105,20 @@ export const ScholarshipsModule: React.FC = () => {
               onChange={(e) => setGlobalSearchQuery(e.target.value)}
               placeholder="Search scholarships..."
               className="w-full min-h-[44px] pl-10 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="filter-eligibility" className="sr-only">
+              Filter by eligibility
+            </label>
+            <input
+              id="filter-eligibility"
+              type="search"
+              value={eligibilityQuery}
+              onChange={(e) => setEligibilityQuery(e.target.value)}
+              placeholder="Eligibility (e.g. CGPA, Zamfara)"
+              className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
             />
           </div>
 
@@ -147,14 +177,27 @@ export const ScholarshipsModule: React.FC = () => {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSortByDeadline((v) => !v)}
-            className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF] hover:bg-[#3D52D5]/10 inline-flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap"
-          >
-            <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{sortByDeadline ? 'Sorted: Nearest Deadline' : 'Default Order'}</span>
-          </button>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setHideExpired((v) => !v)}
+              className={`min-h-[38px] px-3 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                hideExpired
+                  ? 'bg-[#3D52D5]/15 text-[#3D52D5] dark:text-[#8EC5FF]'
+                  : 'text-[#7B8794] hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              {hideExpired ? 'Active Only' : 'Include Expired'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortByDeadline((v) => !v)}
+              className="min-h-[38px] px-3 rounded-lg text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF] hover:bg-[#3D52D5]/10 inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{sortByDeadline ? 'Sorted: Nearest Deadline' : 'Default Order'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -182,6 +225,7 @@ export const ScholarshipsModule: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((item) => {
             const isSaved = savedScholarshipIds.includes(item.id);
+            const expired = isScholarshipExpired(item.deadline);
             return (
               <article
                 key={item.id}
@@ -228,9 +272,20 @@ export const ScholarshipsModule: React.FC = () => {
                       <Globe className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
                       <span>{item.country}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 tabular-nums">
-                      <Calendar className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
-                      <span>Deadline: {formatDeadlineLabel(item.deadline)}</span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 tabular-nums ${
+                        expired ? 'text-red-600 dark:text-red-400 font-medium' : ''
+                      }`}
+                    >
+                      <Calendar
+                        className={`w-3.5 h-3.5 ${expired ? 'text-red-500' : 'text-[#3D52D5]'}`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {expired
+                          ? `Closed · ${formatDeadlineLabel(item.deadline)}`
+                          : `Deadline: ${formatDeadlineLabel(item.deadline)}`}
+                      </span>
                     </span>
                   </div>
                 </div>
@@ -247,7 +302,7 @@ export const ScholarshipsModule: React.FC = () => {
                     onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: item.id })}
                     className="min-h-[44px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
-                    <span>Apply Now</span>
+                    <span>{expired ? 'View Archive' : 'Apply Now'}</span>
                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>

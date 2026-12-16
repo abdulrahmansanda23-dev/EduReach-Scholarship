@@ -14,6 +14,7 @@ import {
   calculateOverallProgress,
   calculateResourceProgress,
   formatDeadlineLabel,
+  isScholarshipExpired,
 } from '../utils/edureachLogic';
 import { EduReachCrest } from './SplashAndOnboarding';
 
@@ -34,9 +35,15 @@ export const HomeDashboard: React.FC = () => {
 
   const [searchInput, setSearchInput] = useState('');
   const firstName = profile.fullName.split(' ')[0] || 'Student';
-  const featuredScholarships = scholarships.filter((s) => s.featured).slice(0, 3);
-  const recommendedResources = learningResources.slice(0, 3);
-  const progressStats = calculateOverallProgress(learningResources, learningProgress);
+  const publishedScholarships = scholarships.filter(
+    (s) => !s.publicationStatus || s.publicationStatus === 'published'
+  );
+  const publishedResources = learningResources.filter(
+    (r) => !r.publicationStatus || r.publicationStatus === 'published'
+  );
+  const featuredScholarships = publishedScholarships.filter((s) => s.featured).slice(0, 3);
+  const recommendedResources = publishedResources.slice(0, 3);
+  const progressStats = calculateOverallProgress(publishedResources, learningProgress);
 
   const handleDashboardSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,7 +126,7 @@ export const HomeDashboard: React.FC = () => {
                 Unlock Your Educational Future
               </h2>
               <p className="text-sm text-slate-200">
-                Browse {scholarships.length} scholarship opportunities and track your progress ({progressStats.overallPercent}% overall) across {learningResources.length} modules.
+                Browse {publishedScholarships.length} scholarship opportunities and track your progress ({progressStats.overallPercent}% overall) across {publishedResources.length} modules.
               </p>
             </div>
           </div>
@@ -155,6 +162,7 @@ export const HomeDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {featuredScholarships.map((item) => {
             const isSaved = savedScholarshipIds.includes(item.id);
+            const expired = isScholarshipExpired(item.deadline);
             const secondaryTag =
               item.category === item.academicLevel ? item.fundingType : item.academicLevel;
             return (
@@ -203,14 +211,16 @@ export const HomeDashboard: React.FC = () => {
                     <span className="font-semibold text-[#202B3C] dark:text-slate-200 block">
                       {item.amount}
                     </span>
-                    <span>Due {formatDeadlineLabel(item.deadline)}</span>
+                    <span className={expired ? 'text-red-600 dark:text-red-400 font-medium' : ''}>
+                      {expired ? `Closed · ${formatDeadlineLabel(item.deadline)}` : `Due ${formatDeadlineLabel(item.deadline)}`}
+                    </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: item.id })}
                     className="min-h-[44px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                   >
-                    <span>Apply Now</span>
+                    <span>{expired ? 'View Archive' : 'Apply Now'}</span>
                     <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>

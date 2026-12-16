@@ -1,83 +1,464 @@
 package com.edureach.app.data
 
 import com.edureach.app.model.*
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.UserProfileChangeRequest
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.tasks.await
+import io.github.jan.tennert.supabase.auth.auth
+import io.github.jan.tennert.supabase.auth.OtpType
+import io.github.jan.tennert.supabase.auth.providers.builtin.Email
+import io.github.jan.tennert.supabase.functions.functions
+import io.github.jan.tennert.supabase.postgrest.postgrest
+import io.github.jan.tennert.supabase.postgrest.query.Order
+import io.github.jan.tennert.supabase.storage.storage
+import io.ktor.client.call.body
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
 
-class EduReachRepository(
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
-) {
-    val currentUserId: String? get() = auth.currentUser?.uid
+data class WorkspacePayload(
+    val profile: StudentProfile,
+    val scholarships: List<Scholarship>,
+    val learningResources: List<LearningResource>,
+    val announcements: List<Announcement>,
+    val savedScholarshipIds: Set<String>,
+    val savedResourceIds: Set<String>,
+    val completedLessons: Map<String, Set<String>>,
+    val notifications: List<StudentNotification>
+)
+
+data class AdminOverviewPayload(
+    val stats: AdminDashboardStats,
+    val students: List<StudentProfile>
+)
+
+class EduReachRepository {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    val isSupabaseConfigured: Boolean
+        get() = SupabaseClientProvider.isConfigured
+
+    val currentUserId: String?
+        get() = if (isSupabaseConfigured) SupabaseClientProvider.client.auth.currentUserOrNull()?.id else null
 
     suspend fun signIn(email: String, password: String): Result<Unit> = runCatching {
-        auth.signInWithEmailAndPassword(email.trim(), password).await()
+        check(isSupabaseConfigured) { "Configure SUPABASE_URL and SUPABASE_ANON_KEY in android/local.properties." }
+        SupabaseClientProvider.client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
     }
 
-    suspend fun register(fullName: String, email: String, password: String): Result<Unit> = runCatching {
-        val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
-        val user = result.user ?: error("Registration failed")
-        user.updateProfile(
-            UserProfileChangeRequest.Builder().setDisplayName(fullName.trim()).build()
-        ).await()
+    suspend fun register(
+        fullName: String,
+        email: String,
+        password: String,
+        phoneNumber: String = "",
+        institution: String,
+        department: String,
+        courseOfStudy: String,
+        academicLevel: AcademicLevel,
+        stateOfOrigin: String
+    ): Result<Boolean> = runCatching {
+        check(isSupabaseConfigured) { "Configure SUPABASE_URL and SUPABASE_ANON_KEY in android/local.properties." }
+        val auth = SupabaseClientProvider.client.auth
+        auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+            data = buildJsonObject {
+                put("full_name", fullName.trim().take(100))
+                put("phone_number", phoneNumber.trim().take(30))
+                put("institution", institution.trim().take(140))
+                put("department", department.trim().take(120))
+                put("course_of_study", courseOfStudy.trim().take(120))
+                put("academic_level", academicLevel.label)
+                put("state_of_origin", stateOfOrigin.trim().take(80))
+            }
+        }
+        // Returns true if user needs to confirm email before an active session exists
+        auth.currentSessionOrNull() == null
+    }
 
-        val profileData = hashMapOf(
-            "uid" to user.uid,
-            "fullName" to fullName.trim().take(100),
-            "email" to email.trim().take(160),
-            "institution" to "Partner University",
-            "courseOfStudy" to "General Studies",
-            "academicLevel" to AcademicLevel.UNDERGRADUATE.label,
-            "notificationsEnabled" to true,
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        firestore.collection("users").document(user.uid).set(profileData).await()
+    suspend fun resendVerification(email: String): Result<Unit> = runCatching {
+        check(isSupabaseConfigured) { "Supabase is not configured." }
+        SupabaseClientProvider.client.auth.resendEmail(OtpType.Email.SIGNUP, email.trim())
     }
 
     suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
-        auth.sendPasswordResetEmail(email.trim()).await()
+        check(isSupabaseConfigured) { "Supabase is not configured." }
+        SupabaseClientProvider.client.auth.resetPasswordForEmail(email.trim())
     }
 
-    fun signOut() {
-        auth.signOut()
-    }
-
-    suspend fun toggleSavedScholarship(scholarship: Scholarship, isCurrentlySaved: Boolean): Result<Unit> = runCatching {
-        val uid = currentUserId ?: return@runCatching
-        val docRef = firestore.collection("users").document(uid)
-            .collection("savedScholarships").document(scholarship.id)
-        if (isCurrentlySaved) {
-            docRef.delete().await()
-        } else {
-            docRef.set(
-                mapOf(
-                    "scholarshipId" to scholarship.id,
-                    "userId" to uid,
-                    "title" to scholarship.title.take(160),
-                    "provider" to scholarship.provider.take(140),
-                    "savedAt" to FieldValue.serverTimestamp()
-                )
-            ).await()
+    suspend fun signOut() {
+        if (isSupabaseConfigured) {
+            runCatching { SupabaseClientProvider.client.auth.signOut() }
         }
+    }
+
+    suspend fun deleteAccount(): Result<Unit> = runCatching {
+        check(isSupabaseConfigured) { "Supabase is not configured." }
+        SupabaseClientProvider.client.functions.invoke("delete-account")
+        SupabaseClientProvider.client.auth.signOut()
+    }
+
+    suspend fun fetchWorkspace(): Result<WorkspacePayload> = runCatching {
+        check(isSupabaseConfigured) { "Supabase is not configured." }
+        val client = SupabaseClientProvider.client
+        val userId = currentUserId ?: error("Not authenticated")
+
+        val profileDto = client.postgrest["profiles"]
+            .select { filter { eq("id", userId) } }
+            .decodeSingle<ProfileDto>()
+
+        val roles = client.postgrest["user_roles"]
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<UserRoleDto>()
+        val role = if (roles.any { it.role == "admin" }) UserRole.ADMIN else UserRole.STUDENT
+
+        val scholarships = client.postgrest["scholarships"]
+            .select {
+                if (role != UserRole.ADMIN) filter { eq("publication_status", "published") }
+                order("application_deadline", Order.ASCENDING)
+            }
+            .decodeList<ScholarshipDto>()
+            .map {
+                Scholarship(
+                    id = it.id,
+                    title = it.title,
+                    provider = it.sponsor,
+                    category = it.category,
+                    fundingType = it.fundingType,
+                    amount = it.amount,
+                    openingDate = it.openingDate,
+                    deadline = it.applicationDeadline,
+                    academicLevel = it.eligibilityLevel,
+                    country = it.location,
+                    summary = it.description,
+                    eligibility = it.eligibilityRequirements,
+                    officialUrl = it.applicationUrl,
+                    imageUrl = it.imageUrl ?: "",
+                    publicationStatus = PublicationStatus.fromValue(it.publicationStatus),
+                    featured = it.featured
+                )
+            }
+
+        val resources = client.postgrest["learning_resources"]
+            .select {
+                if (role != UserRole.ADMIN) filter { eq("publication_status", "published") }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<LearningResourceDto>()
+            .map {
+                LearningResource(
+                    id = it.id,
+                    title = it.title,
+                    category = it.category,
+                    format = it.resourceType,
+                    levelLabel = it.levelLabel,
+                    duration = it.duration,
+                    instructor = it.instructor,
+                    description = it.description,
+                    thumbnailUrl = it.thumbnailUrl ?: "",
+                    resourceUrl = it.resourceUrl ?: "",
+                    publicationStatus = PublicationStatus.fromValue(it.publicationStatus),
+                    lessons = it.lessons
+                )
+            }
+
+        val savedIds = client.postgrest["saved_scholarships"]
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<SavedScholarshipDto>()
+            .map { it.scholarshipId }
+            .toSet()
+
+        val savedResources = client.postgrest["saved_resources"]
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<SavedResourceDto>()
+            .map { it.resourceId }
+            .toSet()
+
+        val progressRows = client.postgrest["learning_progress"]
+            .select { filter { eq("user_id", userId) } }
+            .decodeList<LearningProgressDto>()
+        val completedMap = progressRows.associate { it.resourceId to it.completedLessonIds.toSet() }
+
+        val notifications = client.postgrest["notifications"]
+            .select {
+                filter { eq("user_id", userId) }
+                order("created_at", Order.DESCENDING)
+            }
+            .decodeList<NotificationDto>()
+            .map {
+                StudentNotification(
+                    id = it.id,
+                    title = it.title,
+                    message = it.message,
+                    category = it.category,
+                    read = it.isRead,
+                    timeLabel = it.createdAt.take(10)
+                )
+            }
+
+        val announcements = client.postgrest["announcements"]
+            .select {
+                filter { eq("publication_status", "published") }
+                order("published_at", Order.DESCENDING)
+            }
+            .decodeList<AnnouncementDto>()
+            .map {
+                Announcement(
+                    id = it.id,
+                    title = it.title,
+                    summary = it.summary,
+                    targetTab = it.targetTab,
+                    publishedAt = it.publishedAt.take(10)
+                )
+            }
+
+        WorkspacePayload(
+            profile = profileDto.toModel(role),
+            scholarships = scholarships,
+            learningResources = resources,
+            announcements = announcements,
+            savedScholarshipIds = savedIds,
+            savedResourceIds = savedResources,
+            completedLessons = completedMap,
+            notifications = notifications
+        )
     }
 
     suspend fun updateProfile(profile: StudentProfile): Result<Unit> = runCatching {
         val uid = currentUserId ?: return@runCatching
-        firestore.collection("users").document(uid).update(
-            mapOf(
-                "fullName" to profile.fullName.take(100),
-                "institution" to profile.institution.take(140),
-                "courseOfStudy" to profile.courseOfStudy.take(120),
-                "academicLevel" to profile.academicLevel.label,
-                "notificationsEnabled" to profile.notificationsEnabled,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-        ).await()
+        SupabaseClientProvider.client.postgrest["profiles"].update(
+            buildJsonObject {
+                put("full_name", profile.fullName.trim().take(100))
+                put("phone_number", profile.phoneNumber.trim().take(30))
+                put("institution", profile.institution.trim().take(140))
+                put("department", profile.department.trim().take(120))
+                put("course_of_study", profile.courseOfStudy.trim().take(120))
+                put("academic_level", profile.academicLevel.label)
+                put("state_of_origin", profile.stateOfOrigin.trim().take(80))
+                put("notifications_enabled", profile.notificationsEnabled)
+            }
+        ) {
+            filter { eq("id", uid) }
+        }
     }
+
+    suspend fun uploadAvatar(bytes: ByteArray, extension: String = "jpg"): Result<String> = runCatching {
+        val uid = currentUserId ?: error("Not authenticated")
+        val cleanExt = extension.lowercase().take(5).ifBlank { "jpg" }
+        val path = "$uid/avatar-${System.currentTimeMillis()}.$cleanExt"
+        val bucket = SupabaseClientProvider.client.storage.from("avatars")
+        bucket.upload(path, bytes) { upsert = true }
+        val publicUrl = bucket.publicUrl(path)
+        SupabaseClientProvider.client.postgrest["profiles"].update(
+            buildJsonObject { put("avatar_url", publicUrl) }
+        ) { filter { eq("id", uid) } }
+        publicUrl
+    }
+
+    suspend fun toggleSavedScholarship(scholarship: Scholarship, isCurrentlySaved: Boolean): Result<Unit> = runCatching {
+        val uid = currentUserId ?: return@runCatching
+        val table = SupabaseClientProvider.client.postgrest["saved_scholarships"]
+        if (isCurrentlySaved) {
+            table.delete {
+                filter {
+                    eq("user_id", uid)
+                    eq("scholarship_id", scholarship.id)
+                }
+            }
+        } else {
+            table.upsert(
+                buildJsonObject {
+                    put("user_id", uid)
+                    put("scholarship_id", scholarship.id)
+                }
+            ) { onConflict = "user_id,scholarship_id" }
+        }
+    }
+
+    suspend fun toggleSavedResource(resourceId: String, isCurrentlySaved: Boolean): Result<Unit> = runCatching {
+        val uid = currentUserId ?: return@runCatching
+        val table = SupabaseClientProvider.client.postgrest["saved_resources"]
+        if (isCurrentlySaved) {
+            table.delete {
+                filter {
+                    eq("user_id", uid)
+                    eq("resource_id", resourceId)
+                }
+            }
+        } else {
+            table.upsert(
+                buildJsonObject {
+                    put("user_id", uid)
+                    put("resource_id", resourceId)
+                }
+            ) { onConflict = "user_id,resource_id" }
+        }
+    }
+
+    suspend fun upsertLearningProgress(
+        resourceId: String,
+        completedLessons: Set<String>,
+        totalLessons: Int,
+        isSaved: Boolean
+    ): Result<Unit> = runCatching {
+        val uid = currentUserId ?: return@runCatching
+        val pct = if (totalLessons <= 0) 0 else ((completedLessons.size * 100) / totalLessons).coerceIn(0, 100)
+        val status = when {
+            pct <= 0 -> "not_started"
+            pct >= 100 -> "completed"
+            else -> "in_progress"
+        }
+        SupabaseClientProvider.client.postgrest["learning_progress"].upsert(
+            buildJsonObject {
+                put("user_id", uid)
+                put("resource_id", resourceId)
+                put("progress_percentage", pct)
+                put("completion_status", status)
+                put("completed_lesson_ids", buildJsonArray { completedLessons.forEach { add(JsonPrimitive(it)) } })
+                put("is_saved", isSaved)
+            }
+        ) { onConflict = "user_id,resource_id" }
+    }
+
+    suspend fun markNotificationRead(notificationId: String?): Result<Unit> = runCatching {
+        val uid = currentUserId ?: return@runCatching
+        SupabaseClientProvider.client.postgrest["notifications"].update(
+            buildJsonObject { put("is_read", true) }
+        ) {
+            filter {
+                eq("user_id", uid)
+                if (notificationId != null) eq("id", notificationId)
+            }
+        }
+    }
+
+    suspend fun fetchAdminOverview(): Result<AdminOverviewPayload> = runCatching {
+        val functions = SupabaseClientProvider.client.functions
+        val statsJson = functions.invoke(
+            "admin-actions",
+            body = buildJsonObject { put("action", "get_stats") }
+        ).body<JsonObject>()
+        val statsDto = json.decodeFromJsonElement<AdminStatsDto>(statsJson)
+
+        val studentsJson = functions.invoke(
+            "admin-actions",
+            body = buildJsonObject { put("action", "list_students") }
+        ).body<JsonObject>()
+        val studentsList = json.decodeFromJsonElement<List<ProfileDto>>(studentsJson["students"]!!)
+            .map { it.toModel(UserRole.STUDENT) }
+
+        AdminOverviewPayload(
+            stats = AdminDashboardStats(
+                totalStudents = statsDto.totalStudents,
+                totalScholarships = statsDto.totalScholarships,
+                publishedScholarships = statsDto.publishedScholarships,
+                totalResources = statsDto.totalResources,
+                publishedResources = statsDto.publishedResources,
+                totalAnnouncements = statsDto.totalAnnouncements
+            ),
+            students = studentsList
+        )
+    }
+
+    suspend fun adminToggleScholarshipStatus(id: String, status: PublicationStatus): Result<Unit> = runCatching {
+        SupabaseClientProvider.client.functions.invoke(
+            "admin-actions",
+            body = buildJsonObject {
+                put("action", "toggle_scholarship_status")
+                put("id", id)
+                put("publication_status", status.value)
+            }
+        )
+    }
+
+    suspend fun adminCreateScholarship(
+        title: String,
+        sponsor: String,
+        category: String,
+        level: String,
+        amount: String,
+        location: String,
+        deadline: String,
+        url: String,
+        summary: String
+    ): Result<Unit> = runCatching {
+        SupabaseClientProvider.client.functions.invoke(
+            "admin-actions",
+            body = buildJsonObject {
+                put("action", "upsert_scholarship")
+                put("scholarship", buildJsonObject {
+                    put("title", title.trim())
+                    put("sponsor", sponsor.trim())
+                    put("category", category.trim())
+                    put("eligibility_level", level.trim())
+                    put("amount", amount.trim())
+                    put("location", location.trim())
+                    put("application_deadline", deadline.trim())
+                    put("application_url", url.trim())
+                    put("description", summary.trim())
+                    put("publication_status", "published")
+                    put("featured", false)
+                })
+            }
+        )
+    }
+
+    suspend fun adminBroadcastNotification(title: String, message: String, category: String): Result<Unit> = runCatching {
+        SupabaseClientProvider.client.functions.invoke(
+            "admin-actions",
+            body = buildJsonObject {
+                put("action", "broadcast_notification")
+                put("title", title.trim())
+                put("message", message.trim())
+                put("category", category)
+            }
+        )
+    }
+
+    suspend fun adminDeleteScholarship(id: String): Result<Unit> = runCatching {
+        SupabaseClientProvider.client.functions.invoke(
+            "admin-actions",
+            body = buildJsonObject {
+                put("action", "delete_scholarship")
+                put("id", id)
+            }
+        )
+    }
+
+    suspend fun adminCreateAnnouncement(title: String, summary: String, targetTab: String): Result<Unit> = runCatching {
+        SupabaseClientProvider.client.functions.invoke(
+            "admin-actions",
+            body = buildJsonObject {
+                put("action", "create_announcement")
+                put("announcement", buildJsonObject {
+                    put("title", title.trim())
+                    put("summary", summary.trim())
+                    put("target_tab", targetTab)
+                })
+            }
+        )
+    }
+
+    private fun ProfileDto.toModel(role: UserRole): StudentProfile = StudentProfile(
+        uid = id,
+        fullName = fullName,
+        email = email,
+        phoneNumber = phoneNumber ?: "",
+        avatarUrl = avatarUrl ?: "",
+        institution = institution,
+        department = department,
+        courseOfStudy = courseOfStudy,
+        academicLevel = AcademicLevel.fromLabel(academicLevel),
+        stateOfOrigin = stateOfOrigin,
+        notificationsEnabled = notificationsEnabled,
+        role = role,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
 
     fun getDemoScholarships(): List<Scholarship> = listOf(
         Scholarship(
@@ -87,6 +468,7 @@ class EduReachRepository(
             category = "Undergraduate",
             fundingType = "Full Tuition + Stipend",
             amount = "Full Tuition + Living Allowance",
+            openingDate = "2026-09-01",
             deadline = "2027-03-15",
             academicLevel = "Undergraduate",
             country = "Nigeria & Partner Universities",
@@ -106,6 +488,7 @@ class EduReachRepository(
             category = "STEM",
             fundingType = "Tuition Waiver",
             amount = "Annual Tuition Grant",
+            openingDate = "2026-08-15",
             deadline = "2027-02-28",
             academicLevel = "Undergraduate",
             country = "Nigeria",
@@ -124,6 +507,7 @@ class EduReachRepository(
             category = "Leadership",
             fundingType = "Full Tuition + Stipend",
             amount = "$12,000 / year",
+            openingDate = "2026-10-01",
             deadline = "2027-04-10",
             academicLevel = "Undergraduate",
             country = "Multi-Region Partner Universities",
@@ -134,6 +518,25 @@ class EduReachRepository(
             ),
             officialUrl = "https://www.unesco.org/en/education",
             featured = true
+        ),
+        Scholarship(
+            id = "sch-daad-research",
+            title = "DAAD Development Research Grant (Closed Cycle)",
+            provider = "German Academic Exchange Service",
+            category = "Research",
+            fundingType = "Research Grant",
+            amount = "EUR 1,300 / month + Travel",
+            openingDate = "2025-09-01",
+            deadline = "2026-01-30",
+            academicLevel = "Doctoral",
+            country = "Germany",
+            summary = "Funds doctoral and postdoctoral research addressing SDG 4 educational technology and public infrastructure.",
+            eligibility = listOf(
+                "Master's degree or active PhD candidacy",
+                "Research proposal aligned with education or sustainable development"
+            ),
+            officialUrl = "https://www.daad.de/en/",
+            featured = false
         )
     )
 

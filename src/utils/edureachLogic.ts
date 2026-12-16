@@ -7,10 +7,11 @@ import {
 
 export type AuthStatus = 'loading' | 'authenticated' | 'demo' | 'unauthenticated';
 export type SessionStage = 'splash' | 'onboarding' | 'auth' | 'main';
+export type CompletionStatus = 'not_started' | 'in_progress' | 'completed';
 
 export function resolveSessionState(params: {
   authReady: boolean;
-  hasFirebaseUser: boolean;
+  hasAuthenticatedUser: boolean;
   hasDemoSession: boolean;
   isAutostart: boolean;
 }): {
@@ -18,7 +19,7 @@ export function resolveSessionState(params: {
   isAuthenticated: boolean;
   isDemoSession: boolean;
 } {
-  if (params.hasFirebaseUser) {
+  if (params.hasAuthenticatedUser) {
     return {
       authStatus: 'authenticated',
       isAuthenticated: true,
@@ -48,11 +49,11 @@ export function resolveSessionState(params: {
 
 export function resolveStageAfterAuthChange(params: {
   currentStage: SessionStage;
-  hasFirebaseUser: boolean;
+  hasAuthenticatedUser: boolean;
   hasDemoSession: boolean;
   isAutostart: boolean;
 }): SessionStage {
-  if (params.hasFirebaseUser || params.hasDemoSession || params.isAutostart) {
+  if (params.hasAuthenticatedUser || params.hasDemoSession || params.isAutostart) {
     return 'main';
   }
   if (params.currentStage === 'main') {
@@ -69,17 +70,61 @@ export interface LoginErrors {
 export interface RegisterErrors {
   fullName?: string;
   email?: string;
+  phoneNumber?: string;
+  institution?: string;
+  department?: string;
+  courseOfStudy?: string;
+  stateOfOrigin?: string;
   password?: string;
   confirmPassword?: string;
 }
 
 export interface ProfileErrors {
   fullName?: string;
+  phoneNumber?: string;
   institution?: string;
+  department?: string;
   courseOfStudy?: string;
+  stateOfOrigin?: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function sanitizeHttpUrl(url: string): string {
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function deriveInitials(title: string): string {
+  const words = title
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'ER';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+export function isScholarshipExpired(isoDeadline: string, todayIso?: string): boolean {
+  if (!isoDeadline) return false;
+  const reference = todayIso ?? new Date().toISOString().slice(0, 10);
+  return isoDeadline < reference;
+}
+
+export function computeCompletionStatus(progressPercent: number): CompletionStatus {
+  if (progressPercent <= 0) return 'not_started';
+  if (progressPercent >= 100) return 'completed';
+  return 'in_progress';
+}
 
 export function validateLoginForm(email: string, password: string): LoginErrors {
   const errors: LoginErrors = {};
@@ -100,6 +145,11 @@ export function validateLoginForm(email: string, password: string): LoginErrors 
 export function validateRegistrationForm(input: {
   fullName: string;
   email: string;
+  phoneNumber?: string;
+  institution?: string;
+  department?: string;
+  courseOfStudy?: string;
+  stateOfOrigin?: string;
   password: string;
   confirmPassword: string;
 }): RegisterErrors {
@@ -119,6 +169,22 @@ export function validateRegistrationForm(input: {
     errors.email = 'Enter a valid email address.';
   }
 
+  if (input.phoneNumber !== undefined && input.phoneNumber.trim().length > 30) {
+    errors.phoneNumber = 'Phone number cannot exceed 30 characters.';
+  }
+  if (input.institution !== undefined && input.institution.trim().length < 2) {
+    errors.institution = 'Please enter your institution.';
+  }
+  if (input.department !== undefined && input.department.trim().length > 120) {
+    errors.department = 'Department cannot exceed 120 characters.';
+  }
+  if (input.courseOfStudy !== undefined && input.courseOfStudy.trim().length < 2) {
+    errors.courseOfStudy = 'Please enter your course of study.';
+  }
+  if (input.stateOfOrigin !== undefined && input.stateOfOrigin.trim().length > 80) {
+    errors.stateOfOrigin = 'State of origin cannot exceed 80 characters.';
+  }
+
   if (input.password.length < 8) {
     errors.password = 'Password must be at least 8 characters.';
   } else if (!/[A-Za-z]/.test(input.password) || !/[0-9]/.test(input.password)) {
@@ -134,9 +200,12 @@ export function validateRegistrationForm(input: {
 
 export function validateProfileUpdate(input: {
   fullName: string;
+  phoneNumber?: string;
   institution: string;
+  department?: string;
   courseOfStudy: string;
   academicLevel: AcademicLevel;
+  stateOfOrigin?: string;
 }): ProfileErrors {
   const errors: ProfileErrors = {};
   const name = input.fullName.trim();
@@ -145,11 +214,20 @@ export function validateProfileUpdate(input: {
   } else if (name.length > 100) {
     errors.fullName = 'Full name cannot exceed 100 characters.';
   }
+  if ((input.phoneNumber ?? '').trim().length > 30) {
+    errors.phoneNumber = 'Phone number must be 30 characters or fewer.';
+  }
   if (input.institution.trim().length > 140) {
     errors.institution = 'Institution name must be 140 characters or fewer.';
   }
+  if ((input.department ?? '').trim().length > 120) {
+    errors.department = 'Department must be 120 characters or fewer.';
+  }
   if (input.courseOfStudy.trim().length > 120) {
     errors.courseOfStudy = 'Course of study must be 120 characters or fewer.';
+  }
+  if ((input.stateOfOrigin ?? '').trim().length > 80) {
+    errors.stateOfOrigin = 'State of origin must be 80 characters or fewer.';
   }
   return errors;
 }
@@ -161,14 +239,25 @@ export function filterScholarships(
     category?: string;
     academicLevel?: string;
     fundingType?: string;
+    eligibilityQuery?: string;
+    hideExpired?: boolean;
+    includeUnpublished?: boolean;
   }
 ): Scholarship[] {
   const q = (options.query ?? '').trim().toLowerCase();
+  const eligQ = (options.eligibilityQuery ?? '').trim().toLowerCase();
   const category = options.category ?? 'All';
   const level = options.academicLevel ?? 'All';
   const funding = options.fundingType ?? 'All';
 
   return scholarships.filter((item) => {
+    if (!options.includeUnpublished && item.publicationStatus && item.publicationStatus !== 'published') {
+      return false;
+    }
+    if (options.hideExpired && isScholarshipExpired(item.deadline)) {
+      return false;
+    }
+
     const matchesQuery =
       !q ||
       item.title.toLowerCase().includes(q) ||
@@ -177,11 +266,17 @@ export function filterScholarships(
       item.summary.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q);
 
+    const matchesElig =
+      !eligQ ||
+      item.academicLevel.toLowerCase().includes(eligQ) ||
+      item.eligibility.some((req) => req.toLowerCase().includes(eligQ));
+
     const matchesCategory = category === 'All' || item.category === category;
-    const matchesLevel = level === 'All' || item.academicLevel === level;
+    const matchesLevel =
+      level === 'All' || item.academicLevel === level || item.academicLevel === 'All Levels';
     const matchesFunding = funding === 'All' || item.fundingType === funding;
 
-    return matchesQuery && matchesCategory && matchesLevel && matchesFunding;
+    return matchesQuery && matchesElig && matchesCategory && matchesLevel && matchesFunding;
   });
 }
 
@@ -195,6 +290,7 @@ export function filterLearningResources(
     query?: string;
     category?: string;
     format?: string;
+    includeUnpublished?: boolean;
   }
 ): LearningResource[] {
   const q = (options.query ?? '').trim().toLowerCase();
@@ -202,6 +298,10 @@ export function filterLearningResources(
   const format = options.format ?? 'All';
 
   return resources.filter((item) => {
+    if (!options.includeUnpublished && item.publicationStatus && item.publicationStatus !== 'published') {
+      return false;
+    }
+
     const matchesQuery =
       !q ||
       item.title.toLowerCase().includes(q) ||
