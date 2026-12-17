@@ -1245,7 +1245,7 @@ export const SettingsScreen: React.FC = () => {
 
           {!isDemoSession && !isPasswordUser ? (
             <p className="text-xs text-[#7B8794] dark:text-slate-400 bg-[#F5F7FA] dark:bg-slate-800 rounded-xl p-3.5 leading-relaxed">
-              You signed in with Google. Your password is managed directly through your Google account settings.
+              This account uses an external sign-in provider. Manage its password through that provider.
             </p>
           ) : (
             <form onSubmit={handleChangePassword} noValidate className="space-y-3">

@@ -605,7 +605,7 @@ export const AdminDashboard: React.FC = () => {
               </div>
               <p className="text-xs text-[#7B8794] dark:text-slate-400 mt-1">
                 {authSettings.registrationsOpen
-                  ? 'Students can currently create new accounts via email or Google sign-in.'
+                  ? 'Students can currently create new accounts using email and password.'
                   : 'New registrations are paused. Existing accounts can still sign in.'}
               </p>
             </div>

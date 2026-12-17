@@ -30,14 +30,12 @@ type LegalDoc = 'terms' | 'privacy' | null;
 
 export const AuthScreen: React.FC = () => {
   const {
-    isSupabaseBackend,
     isDemoModeAllowed,
     isPasswordRecovery,
     authSettings,
     authError,
     clearAuthError,
     loginWithEmail,
-    loginWithGoogle,
     registerWithEmail,
     resendVerificationEmail,
     checkEmailVerification,
@@ -137,20 +135,6 @@ export const AuthScreen: React.FC = () => {
       if (formatted.includes('verify your email')) {
         setPendingVerificationEmail(email.trim());
       }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setErrorMessage(null);
-    clearAuthError();
-    setStatusMessage(null);
-    setSubmitting(true);
-    try {
-      await loginWithGoogle(rememberSession);
-    } catch (err) {
-      setErrorMessage(formatAuthError(err));
     } finally {
       setSubmitting(false);
     }
@@ -917,7 +901,7 @@ export const AuthScreen: React.FC = () => {
 
           {!isPasswordRecovery && (
             <>
-              {(isSupabaseBackend || isDemoModeAllowed) && (
+              {isDemoModeAllowed && (
                 <>
                   <div className="my-5 flex items-center gap-3">
                     <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
@@ -926,25 +910,13 @@ export const AuthScreen: React.FC = () => {
                   </div>
 
                   <div className="space-y-2.5">
-                    {isSupabaseBackend && (
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={handleGoogleSignIn}
-                        className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3D52D5] bg-white dark:bg-slate-800 text-sm font-semibold text-[#142B52] dark:text-white transition-colors"
-                      >
-                        Continue with Google
-                      </button>
-                    )}
-                    {isDemoModeAllowed && (
-                      <button
-                        type="button"
-                        onClick={() => enterDemoMode('student')}
-                        className="w-full min-h-[46px] px-4 rounded-xl bg-[#3D52D5]/10 hover:bg-[#3D52D5]/20 text-sm font-semibold text-[#142B52] dark:text-[#8EC5FF] transition-colors"
-                      >
-                        Explore Demo Student Workspace (Dev Only)
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => enterDemoMode('student')}
+                      className="w-full min-h-[46px] px-4 rounded-xl bg-[#3D52D5]/10 hover:bg-[#3D52D5]/20 text-sm font-semibold text-[#142B52] dark:text-[#8EC5FF] transition-colors"
+                    >
+                      Explore Demo Student Workspace (Dev Only)
+                    </button>
                   </div>
                 </>
               )}

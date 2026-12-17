@@ -213,7 +213,6 @@ interface EduReachContextValue {
   }) => Promise<void>;
   uploadProfileAvatar: (file: File) => Promise<void>;
   loginWithEmail: (email: string, password: string, rememberSession?: boolean) => Promise<void>;
-  loginWithGoogle: (rememberSession?: boolean) => Promise<void>;
   registerWithEmail: (input: {
     fullName: string;
     email: string;
@@ -932,21 +931,6 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
-  const loginWithGoogle = async (rememberSession = true) => {
-    const client = requireSupabase();
-    setAuthError(null);
-    setRememberSession(rememberSession);
-    const { error } = await client.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/`,
-      },
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
-  };
-
   const registerWithEmail = async (input: {
     fullName: string;
     email: string;
@@ -1330,7 +1314,6 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         updateStudentProfile,
         uploadProfileAvatar,
         loginWithEmail,
-        loginWithGoogle,
         registerWithEmail,
         resendVerificationEmail,
         checkEmailVerification,
