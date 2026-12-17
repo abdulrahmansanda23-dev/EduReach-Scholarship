@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Bell,
   Bookmark,
   BookOpen,
   ChevronRight,
   FileText,
+  Image as ImageIcon,
   Megaphone,
   PlayCircle,
   Search,
@@ -15,6 +17,7 @@ import {
   calculateResourceProgress,
   formatDeadlineLabel,
   isScholarshipExpired,
+  sanitizeMediaUrl,
 } from '../utils/edureachLogic';
 import { EduReachCrest } from './SplashAndOnboarding';
 
@@ -24,6 +27,7 @@ export const HomeDashboard: React.FC = () => {
     scholarships,
     learningResources,
     announcements,
+    notifications,
     savedScholarshipIds,
     learningProgress,
     setActiveTab,
@@ -41,7 +45,15 @@ export const HomeDashboard: React.FC = () => {
   const publishedResources = learningResources.filter(
     (r) => !r.publicationStatus || r.publicationStatus === 'published'
   );
-  const featuredScholarships = publishedScholarships.filter((s) => s.featured).slice(0, 3);
+  const flaggedFeatured = publishedScholarships.filter((s) => s.featured);
+  const featuredScholarships = (
+    flaggedFeatured.length > 0 ? flaggedFeatured : publishedScholarships
+  ).slice(0, 3);
+  const savedScholarshipsList = publishedScholarships
+    .filter((s) => savedScholarshipIds.includes(s.id))
+    .slice(0, 3);
+  const recentNotifications = notifications.slice(0, 3);
+  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
   const recommendedResources = publishedResources.slice(0, 3);
   const progressStats = calculateOverallProgress(publishedResources, learningProgress);
 
@@ -159,75 +171,81 @@ export const HomeDashboard: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {featuredScholarships.map((item) => {
-            const isSaved = savedScholarshipIds.includes(item.id);
-            const expired = isScholarshipExpired(item.deadline);
-            const secondaryTag =
-              item.category === item.academicLevel ? item.fundingType : item.academicLevel;
-            return (
-              <article
-                key={item.id}
-                className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-[#3D52D5]/10 text-[#3D52D5] dark:text-[#8EC5FF] font-bold text-sm flex items-center justify-center shrink-0">
-                        {item.initials}
+        {featuredScholarships.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-[#7B8794] dark:text-slate-400">
+            No published scholarships are available yet. Check back soon or explore the Scholarships tab.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {featuredScholarships.map((item) => {
+              const isSaved = savedScholarshipIds.includes(item.id);
+              const expired = isScholarshipExpired(item.deadline);
+              const secondaryTag =
+                item.category === item.academicLevel ? item.fundingType : item.academicLevel;
+              return (
+                <article
+                  key={item.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-full bg-[#3D52D5]/10 text-[#3D52D5] dark:text-[#8EC5FF] font-bold text-sm flex items-center justify-center shrink-0">
+                          {item.initials}
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF]">
+                            {item.category} · {secondaryTag}
+                          </p>
+                          <p className="text-xs text-[#7B8794] dark:text-slate-400">
+                            {item.provider}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF]">
-                          {item.category} · {secondaryTag}
-                        </p>
-                        <p className="text-xs text-[#7B8794] dark:text-slate-400">
-                          {item.provider}
-                        </p>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleSaveScholarship(item)}
+                        aria-label={isSaved ? `Remove ${item.title} from saved` : `Save ${item.title}`}
+                        className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      >
+                        <Bookmark
+                          className={`w-5 h-5 ${
+                            isSaved ? 'fill-[#3D52D5] text-[#3D52D5]' : 'text-[#7B8794]'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                    <h3 className="text-base font-semibold text-[#142B52] dark:text-white leading-snug mb-1.5">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-[#7B8794] dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {item.summary}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div className="text-xs text-[#7B8794] dark:text-slate-400 tabular-nums">
+                      <span className="font-semibold text-[#202B3C] dark:text-slate-200 block">
+                        {item.amount}
+                      </span>
+                      <span className={expired ? 'text-red-600 dark:text-red-400 font-medium' : ''}>
+                        {expired ? `Closed · ${formatDeadlineLabel(item.deadline)}` : `Due ${formatDeadlineLabel(item.deadline)}`}
+                      </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => toggleSaveScholarship(item)}
-                      aria-label={isSaved ? `Remove ${item.title} from saved` : `Save ${item.title}`}
-                      className="min-w-[44px] min-h-[44px] -mt-2 -mr-2 flex items-center justify-center rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                      onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: item.id })}
+                      className="min-h-[40px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
                     >
-                      <Bookmark
-                        className={`w-5 h-5 ${
-                          isSaved ? 'fill-[#3D52D5] text-[#3D52D5]' : 'text-[#7B8794]'
-                        }`}
-                      />
+                      <span>{expired ? 'View Archive' : 'Apply Now'}</span>
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <h3 className="text-base font-semibold text-[#142B52] dark:text-white leading-snug mb-1.5">
-                    {item.title}
-                  </h3>
-                  <p className="text-xs text-[#7B8794] dark:text-slate-400 line-clamp-2 leading-relaxed">
-                    {item.summary}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-                  <div className="text-xs text-[#7B8794] dark:text-slate-400 tabular-nums">
-                    <span className="font-semibold text-[#202B3C] dark:text-slate-200 block">
-                      {item.amount}
-                    </span>
-                    <span className={expired ? 'text-red-600 dark:text-red-400 font-medium' : ''}>
-                      {expired ? `Closed · ${formatDeadlineLabel(item.deadline)}` : `Due ${formatDeadlineLabel(item.deadline)}`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: item.id })}
-                    className="min-h-[44px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap"
-                  >
-                    <span>{expired ? 'View Archive' : 'Apply Now'}</span>
-                    <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Learning Resources Shortcut Row matching Figma ("Courses", "Videos", "Materials") */}
@@ -246,7 +264,7 @@ export const HomeDashboard: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <button
             type="button"
             aria-label="Browse Courses"
@@ -273,6 +291,18 @@ export const HomeDashboard: React.FC = () => {
 
           <button
             type="button"
+            aria-label="Browse Visual Pictures"
+            onClick={() => openLearningWithFormat('Picture')}
+            className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#3D52D5] flex flex-col items-center text-center gap-2 transition-colors"
+          >
+            <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-950/60 flex items-center justify-center">
+              <ImageIcon className="w-5 h-5 text-sky-600" aria-hidden="true" />
+            </div>
+            <span className="text-sm font-semibold text-[#142B52] dark:text-white">Pictures</span>
+          </button>
+
+          <button
+            type="button"
             aria-label="Browse Reading Materials"
             onClick={() => openLearningWithFormat('Reading')}
             className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#3D52D5] flex flex-col items-center text-center gap-2 transition-colors"
@@ -284,74 +314,183 @@ export const HomeDashboard: React.FC = () => {
           </button>
         </div>
 
-        {/* Recommended Modules + Announcements */}
+        {/* Recommended Modules + Announcements, Saved Awards & Notifications */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-3">
-            {recommendedResources.map((res) => {
-              const completed = learningProgress[res.id] ?? [];
-              const pct = calculateResourceProgress(completed, res.lessons.length);
-              return (
-                <article
-                  key={res.id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF] mb-1">
-                      {res.format} · {res.levelLabel} · {res.duration}
-                    </p>
-                    <h3 className="text-base font-semibold text-[#142B52] dark:text-white mb-1">
-                      {res.title}
-                    </h3>
-                    <p className="text-xs text-[#7B8794] dark:text-slate-400 mb-3">
-                      {res.instructor} · {res.lessons.length} lessons
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#3D52D5] rounded-full transition-all"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-semibold text-[#142B52] dark:text-slate-200 tabular-nums">
-                        {pct}%
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setOverlay({ type: 'learning-detail', resourceId: res.id })}
-                    className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3D52D5] text-sm font-medium text-[#142B52] dark:text-white transition-colors whitespace-nowrap shrink-0"
+            {recommendedResources.length === 0 ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 text-center text-sm text-[#7B8794] dark:text-slate-400">
+                No learning resources are published yet. New courses and study materials will appear here automatically.
+              </div>
+            ) : (
+              recommendedResources.map((res) => {
+                const completed = learningProgress[res.id] ?? [];
+                const pct = calculateResourceProgress(completed, res.lessons.length);
+                const thumb = sanitizeMediaUrl(res.thumbnailUrl ?? '');
+                return (
+                  <article
+                    key={res.id}
+                    className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
-                    Open Module
-                  </button>
-                </article>
-              );
-            })}
+                    {thumb && (
+                      <img
+                        src={thumb}
+                        alt={res.title}
+                        className="w-full sm:w-24 h-32 sm:h-20 rounded-xl object-cover bg-[#F5F7FA] dark:bg-slate-800 shrink-0"
+                      />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-[#3D52D5] dark:text-[#8EC5FF] mb-1">
+                        {res.format} · {res.levelLabel} · {res.duration}
+                      </p>
+                      <h3 className="text-base font-semibold text-[#142B52] dark:text-white mb-1">
+                        {res.title}
+                      </h3>
+                      <p className="text-xs text-[#7B8794] dark:text-slate-400 mb-3">
+                        {res.instructor} · {res.lessons.length} lessons
+                      </p>
+                      <div className="flex items-center gap-3">
+                        <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#3D52D5] rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-[#142B52] dark:text-slate-200 tabular-nums">
+                          {pct}%
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOverlay(
+                          res.format === 'Picture'
+                            ? { type: 'image-viewer', resourceId: res.id }
+                            : { type: 'learning-detail', resourceId: res.id }
+                        )
+                      }
+                      className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3D52D5] text-sm font-medium text-[#142B52] dark:text-white transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {res.format === 'Video'
+                        ? 'Watch Video'
+                        : res.format === 'Picture'
+                        ? 'View Diagram'
+                        : 'Open Module'}
+                    </button>
+                  </article>
+                );
+              })
+            )}
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800 self-start">
-            {announcements.map((ann) => (
-              <div key={ann.id} className="p-5">
-                <div className="flex items-center gap-2 text-xs text-[#7B8794] dark:text-slate-400 mb-1.5">
-                  <Megaphone className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
-                  <span>{ann.publishedAt}</span>
+          <div className="space-y-4 self-start">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+              {announcements.length === 0 ? (
+                <div className="p-5 text-xs text-[#7B8794] dark:text-slate-400">
+                  No recent platform announcements.
                 </div>
-                <h3 className="text-sm font-semibold text-[#142B52] dark:text-white mb-1">
-                  {ann.title}
+              ) : (
+                announcements.slice(0, 3).map((ann) => (
+                  <div key={ann.id} className="p-5">
+                    <div className="flex items-center gap-2 text-xs text-[#7B8794] dark:text-slate-400 mb-1.5">
+                      <Megaphone className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
+                      <span>{ann.publishedAt}</span>
+                    </div>
+                    <h3 className="text-sm font-semibold text-[#142B52] dark:text-white mb-1">
+                      {ann.title}
+                    </h3>
+                    <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed mb-3">
+                      {ann.summary}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(ann.actionTab)}
+                      className="text-xs font-semibold text-[#3D52D5] dark:text-[#8EC5FF] hover:underline min-h-[36px] inline-flex items-center gap-1"
+                    >
+                      <span>Go to {ann.actionTab === 'scholarships' ? 'Scholarships' : 'Learning'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-[#142B52] dark:text-white flex items-center gap-2">
+                  <Bookmark className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />
+                  <span>Saved Scholarships ({savedScholarshipIds.length})</span>
                 </h3>
-                <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed mb-3">
-                  {ann.summary}
-                </p>
                 <button
                   type="button"
-                  onClick={() => setActiveTab(ann.actionTab)}
-                  className="text-xs font-semibold text-[#3D52D5] dark:text-[#8EC5FF] hover:underline min-h-[36px] inline-flex items-center gap-1"
+                  onClick={() => setOverlay({ type: 'saved-scholarships' })}
+                  className="text-xs font-semibold text-[#3D52D5] dark:text-[#8EC5FF] hover:underline"
                 >
-                  <span>Go to {ann.actionTab === 'scholarships' ? 'Scholarships' : 'Learning'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  View All
                 </button>
               </div>
-            ))}
+              {savedScholarshipsList.length === 0 ? (
+                <p className="text-xs text-[#7B8794] dark:text-slate-400">
+                  Bookmark any scholarship to track deadlines here.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {savedScholarshipsList.map((sch) => (
+                    <li key={sch.id}>
+                      <button
+                        type="button"
+                        onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: sch.id })}
+                        className="w-full text-left text-xs p-2 rounded-xl hover:bg-[#F5F7FA] dark:hover:bg-slate-800 transition-colors flex items-center justify-between gap-2"
+                      >
+                        <span className="font-medium text-[#142B52] dark:text-white truncate">
+                          {sch.title}
+                        </span>
+                        <span className="text-[11px] text-[#7B8794] shrink-0 tabular-nums">
+                          {formatDeadlineLabel(sch.deadline)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-[#142B52] dark:text-white flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />
+                  <span>Notifications ({unreadNotificationsCount} unread)</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOverlay({ type: 'notifications' })}
+                  className="text-xs font-semibold text-[#3D52D5] dark:text-[#8EC5FF] hover:underline"
+                >
+                  Open
+                </button>
+              </div>
+              {recentNotifications.length === 0 ? (
+                <p className="text-xs text-[#7B8794] dark:text-slate-400">
+                  You are all caught up on alerts.
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {recentNotifications.map((n) => (
+                    <li
+                      key={n.id}
+                      className="text-xs p-2 rounded-xl bg-[#F5F7FA] dark:bg-slate-800/70"
+                    >
+                      <p className="font-medium text-[#142B52] dark:text-white truncate">
+                        {n.title}
+                      </p>
+                      <p className="text-[11px] text-[#7B8794] dark:text-slate-400 line-clamp-1">
+                        {n.message}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       </section>

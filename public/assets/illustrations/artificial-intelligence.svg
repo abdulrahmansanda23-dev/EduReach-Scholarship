@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Artificial Intelligence &amp; Neural Networks">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFF"/>
+      <stop offset="100%" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3D52D5"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#142B52"/>
+    </marker>
+  </defs>
+  <rect width="800" height="500" rx="20" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="68" fill="#142B52"/>
+  <rect x="0" y="64" width="800" height="4" fill="#7C3AED"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Artificial Intelligence &amp; Neural Networks</text>
+  <text x="32" y="54" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#BFD7FF">Relationship between AI, Machine Learning, and Deep Learning neural layers</text>
+  <text x="768" y="42" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#8EC5FF">EDUREACH VISUAL GUIDE</text>
+  
+    <!-- Concentric AI -> ML -> DL -->
+    <rect x="40" y="98" width="335" height="365" rx="18" fill="#EFF6FF" stroke="#142B52" stroke-width="2.5"/>
+    <text x="207" y="130" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="15" font-weight="700" fill="#142B52">Artificial Intelligence (AI)</text>
+    <text x="207" y="148" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Machines mimicking human reasoning</text>
+
+    <rect x="70" y="168" width="275" height="270" rx="16" fill="#DBEAFE" stroke="#3D52D5" stroke-width="2.5"/>
+    <text x="207" y="198" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#1E3A8A">Machine Learning (ML)</text>
+    <text x="207" y="216" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#1E40AF">Algorithms learn patterns from data</text>
+
+    <rect x="100" y="242" width="215" height="170" rx="14" fill="#3D52D5"/>
+    <text x="207" y="278" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Deep Learning</text>
+    <text x="207" y="302" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#DBEAFE">Multi-layer Neural Networks</text>
+    <text x="207" y="324" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#DBEAFE">Powering vision, speech &amp; LLMs</text>
+
+    <!-- Neural Net Diagram on Right -->
+    <rect x="405" y="98" width="355" height="365" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+    <text x="582" y="130" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="15" font-weight="700" fill="#142B52">Artificial Neural Network Layers</text>
+    <line x1="462" y1="195" x2="582" y2="175" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="195" x2="582" y2="238" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="195" x2="582" y2="302" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="195" x2="582" y2="365" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="270" x2="582" y2="175" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="270" x2="582" y2="238" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="270" x2="582" y2="302" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="270" x2="582" y2="365" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="345" x2="582" y2="175" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="345" x2="582" y2="238" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="345" x2="582" y2="302" stroke="#CBD5E1" stroke-width="1.6"/><line x1="462" y1="345" x2="582" y2="365" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="175" x2="702" y2="225" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="175" x2="702" y2="315" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="238" x2="702" y2="225" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="238" x2="702" y2="315" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="302" x2="702" y2="225" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="302" x2="702" y2="315" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="365" x2="702" y2="225" stroke="#CBD5E1" stroke-width="1.6"/><line x1="582" y1="365" x2="702" y2="315" stroke="#CBD5E1" stroke-width="1.6"/><circle cx="462" cy="195" r="18" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="462" cy="270" r="18" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="462" cy="345" r="18" fill="#0284C7" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="582" cy="175" r="18" fill="#3D52D5" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="582" cy="238" r="18" fill="#3D52D5" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="582" cy="302" r="18" fill="#3D52D5" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="582" cy="365" r="18" fill="#3D52D5" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="702" cy="225" r="18" fill="#059669" stroke="#FFFFFF" stroke-width="2.5"/><circle cx="702" cy="315" r="18" fill="#059669" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="462" y="422" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#0369A1">Input Layer</text>
+    <text x="582" y="422" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#3D52D5">Hidden Layer</text>
+    <text x="702" y="422" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#059669">Output</text>
+    
+</svg>

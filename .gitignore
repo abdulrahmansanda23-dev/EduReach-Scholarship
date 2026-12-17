@@ -6,3 +6,13 @@ coverage/
 *.log
 .env*
 !.env.example
+.playwright-cli/
+
+# Android / Gradle build outputs & signing secrets
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore

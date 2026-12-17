@@ -90,11 +90,11 @@ export const SplashScreen: React.FC = () => {
         </p>
       </div>
 
-      <div className="w-full max-w-xs px-6 flex flex-col items-center gap-4">
+      <div className="w-full max-w-xs px-6 flex flex-col items-center gap-3">
         <button
           type="button"
           onClick={() => setStage('onboarding')}
-          className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors shadow-sm"
+          className="w-full min-h-[48px] px-6 py-3 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
         >
           <span>Continue</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />

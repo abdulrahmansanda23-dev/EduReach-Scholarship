@@ -15,15 +15,15 @@ export class ErrorBoundary extends Component<Props, State> {
     message: '',
   };
 
-  public static getDerivedStateFromError(error: Error): State {
+  public static getDerivedStateFromError(): State {
     return {
       hasError: true,
-      message: error.message || 'An unexpected error occurred.',
+      message: 'An unexpected error occurred. Please reload the page and try again.',
     };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('EduReach UI ErrorBoundary:', error, errorInfo);
+  public componentDidCatch(error: Error, _errorInfo: ErrorInfo) {
+    console.error('EduReach UI ErrorBoundary caught an error:', error.name);
   }
 
   public render() {

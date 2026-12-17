@@ -1,21 +1,37 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   Bell,
   Bookmark,
   CheckCircle2,
   Circle,
   ExternalLink,
+  Eye,
+  EyeOff,
+  Image as ImageIcon,
+  Lock,
+  Maximize2,
   Moon,
   Sun,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { useEduReach } from '../context/EduReachContext';
-import { AcademicLevel } from '../types/edureach';
+import { StudentLevel } from '../types/edureach';
 import {
   calculateResourceProgress,
   formatDeadlineLabel,
+  formatStudentLevel,
+  GENDER_OPTIONS,
+  getYouTubeEmbedUrl,
+  isDirectVideoUrl,
   isScholarshipExpired,
   sanitizeHttpUrl,
+  sanitizeMediaUrl,
+  STUDENT_LEVEL_OPTIONS,
+  validateApplicationStatement,
+  validateChangePasswordForm,
   validateProfileUpdate,
 } from '../utils/edureachLogic';
 
@@ -25,12 +41,20 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
   const {
     scholarships,
     savedScholarshipIds,
+    applications,
     toggleSaveScholarship,
+    submitScholarshipApplication,
     setOverlay,
   } = useEduReach();
 
   const scholarship = scholarships.find((s) => s.id === scholarshipId);
+  const existingApp = applications.find((a) => a.scholarshipId === scholarshipId);
   const [checkedCriteria, setCheckedCriteria] = useState<Record<number, boolean>>({});
+  const [statement, setStatement] = useState(existingApp?.statement ?? '');
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [appBusy, setAppBusy] = useState(false);
+  const [appError, setAppError] = useState<string | null>(null);
+  const [appSuccess, setAppSuccess] = useState<string | null>(null);
 
   if (!scholarship) {
     return (
@@ -177,6 +201,125 @@ export const ScholarshipDetailScreen: React.FC<{ scholarshipId: string }> = ({
             </a>
           </div>
         )}
+
+        {/* In-App EduReach Application Tracking */}
+        {!expired && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setAppError(null);
+              setAppSuccess(null);
+              const validationErr = validateApplicationStatement(statement);
+              if (validationErr) {
+                setAppError(validationErr);
+                return;
+              }
+              setAppBusy(true);
+              try {
+                await submitScholarshipApplication({
+                  scholarship,
+                  statement,
+                  documentFile: docFile,
+                });
+                setDocFile(null);
+                setAppSuccess(
+                  existingApp
+                    ? 'Your application statement has been updated.'
+                    : 'Your scholarship application has been submitted to EduReach.'
+                );
+              } catch (err) {
+                setAppError(
+                  err instanceof Error ? err.message : 'Unable to submit application.'
+                );
+              } finally {
+                setAppBusy(false);
+              }
+            }}
+            className="pt-5 border-t border-slate-100 dark:border-slate-800 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[#142B52] dark:text-white">
+                {existingApp ? 'Your EduReach Application' : 'Apply Within EduReach'}
+              </h2>
+              {existingApp && (
+                <span className="text-xs font-semibold px-3 py-1 rounded-lg bg-[#3D52D5]/10 text-[#3D52D5] dark:text-[#8EC5FF] capitalize">
+                  Status: {existingApp.applicationStatus.replace('_', ' ')}
+                </span>
+              )}
+            </div>
+
+            {appError && (
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                {appError}
+              </p>
+            )}
+            {appSuccess && (
+              <p role="status" className="text-xs text-emerald-600 dark:text-emerald-400">
+                {appSuccess}
+              </p>
+            )}
+
+            <div>
+              <label
+                htmlFor="app-statement"
+                className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5"
+              >
+                Personal Statement &amp; Eligibility Summary
+              </label>
+              <textarea
+                id="app-statement"
+                rows={3}
+                value={statement}
+                onChange={(e) => setStatement(e.target.value)}
+                disabled={Boolean(existingApp && existingApp.applicationStatus !== 'submitted')}
+                placeholder="Describe your academic achievements, course of study, and how this scholarship supports your goals..."
+                className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="app-document"
+                className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5"
+              >
+                Supporting Document (PDF, DOC/DOCX, or JPG/PNG, max 10 MB, optional)
+              </label>
+              <input
+                id="app-document"
+                type="file"
+                disabled={Boolean(existingApp)}
+                accept="application/pdf,image/png,image/jpeg,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
+                className="block w-full text-xs text-[#7B8794] disabled:opacity-60 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#3D52D5]/10 file:text-[#3D52D5]"
+              />
+              {existingApp?.documentUrl && sanitizeHttpUrl(existingApp.documentUrl) && (
+                <a
+                  href={sanitizeHttpUrl(existingApp.documentUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1.5 text-xs font-medium text-[#3D52D5] hover:underline"
+                >
+                  <span>View uploaded supporting document</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+
+            {!existingApp ? (
+              <button
+                type="submit"
+                disabled={appBusy}
+                className="min-h-[44px] px-5 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+              >
+                {appBusy ? 'Submitting...' : 'Submit Application'}
+              </button>
+            ) : (
+              <p className="text-xs text-[#7B8794] dark:text-slate-400">
+                Your application has been recorded and cannot be edited while under review.
+              </p>
+            )}
+          </form>
+        )}
       </article>
     </div>
   );
@@ -186,6 +329,7 @@ export const SavedScholarshipsScreen: React.FC = () => {
   const {
     scholarships,
     savedScholarshipIds,
+    applications,
     toggleSaveScholarship,
     setOverlay,
     setActiveTab,
@@ -205,9 +349,38 @@ export const SavedScholarshipsScreen: React.FC = () => {
           <span>Back</span>
         </button>
         <h1 className="text-2xl font-bold text-[#142B52] dark:text-white">
-          Saved Scholarships
+          Saved Scholarships &amp; Applications
         </h1>
       </div>
+
+      {applications.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-[#142B52] dark:text-white">
+            Submitted Applications ({applications.length})
+          </h2>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
+            {applications.map((app) => (
+              <div key={app.applicationId} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-[#142B52] dark:text-white">
+                    {app.scholarshipTitle || app.scholarshipId}
+                  </p>
+                  <p className="text-xs text-[#7B8794] dark:text-slate-400">
+                    Status: <span className="font-semibold capitalize">{app.applicationStatus.replace('_', ' ')}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOverlay({ type: 'scholarship-detail', scholarshipId: app.scholarshipId })}
+                  className="min-h-[38px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#142B52] dark:text-white self-start sm:self-auto"
+                >
+                  View Application
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {savedItems.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-10 text-center">
@@ -285,6 +458,13 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
   const [selectedLessonId, setSelectedLessonId] = useState<string>(
     resource?.lessons[0]?.id ?? ''
   );
+  const [playerLoaded, setPlayerLoaded] = useState(false);
+
+  useEffect(() => {
+    setSelectedLessonId(resource?.lessons[0]?.id ?? '');
+    setPlayerLoaded(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [resourceId, resource?.id]);
 
   if (!resource) {
     return (
@@ -304,7 +484,13 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
   const completed = learningProgress[resource.id] ?? [];
   const pct = calculateResourceProgress(completed, resource.lessons.length);
   const isSaved = savedResourceIds.includes(resource.id);
-  const safeResourceUrl = resource.resourceUrl ? sanitizeHttpUrl(resource.resourceUrl) : '';
+  const safeResourceUrl = resource.resourceUrl ? sanitizeMediaUrl(resource.resourceUrl) : '';
+  const safeThumbUrl = resource.thumbnailUrl ? sanitizeMediaUrl(resource.thumbnailUrl) : '';
+  const embedUrl = safeResourceUrl ? getYouTubeEmbedUrl(safeResourceUrl) : null;
+  const directVideo = safeResourceUrl
+    ? isDirectVideoUrl(safeResourceUrl, resource.fileType)
+    : false;
+  const isVideoUnavailable = resource.isAvailable === false;
   const activeLesson =
     resource.lessons.find((l) => l.id === selectedLessonId) ?? resource.lessons[0];
   const isLessonCompleted = activeLesson ? completed.includes(activeLesson.id) : false;
@@ -340,15 +526,91 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
         </div>
       </div>
 
+      {/* Embedded Video Playback / Picture Preview Stage */}
+      {resource.format === 'Video' && (
+        <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+          {isVideoUnavailable ? (
+            <div className="p-8 text-center bg-slate-950 text-white space-y-3">
+              <AlertCircle className="w-10 h-10 text-amber-400 mx-auto" aria-hidden="true" />
+              <h2 className="text-lg font-bold">Video Currently Unavailable</h2>
+              <p className="text-sm text-slate-300 max-w-lg mx-auto">
+                {resource.unavailableReason ||
+                  'This video lesson is currently marked unavailable by the instructor or host.'}
+              </p>
+            </div>
+          ) : embedUrl ? (
+            <div className="relative aspect-video w-full bg-slate-950">
+              {!playerLoaded && (
+                <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-300 pointer-events-none">
+                  Loading embedded video player...
+                </div>
+              )}
+              <iframe
+                src={embedUrl}
+                title={resource.title}
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                onLoad={() => setPlayerLoaded(true)}
+                className="w-full h-full border-0 relative z-10"
+              />
+            </div>
+          ) : directVideo && safeResourceUrl ? (
+            <div className="aspect-video w-full bg-black">
+              <video
+                controls
+                playsInline
+                poster={safeThumbUrl || undefined}
+                className="w-full h-full object-contain"
+              >
+                <source src={safeResourceUrl} type={resource.fileType || 'video/mp4'} />
+                Your browser does not support HTML5 video playback.
+              </video>
+            </div>
+          ) : (
+            <div className="p-6 text-center bg-slate-100 dark:bg-slate-800">
+              <p className="text-sm font-medium text-[#142B52] dark:text-white">
+                Video source unavailable for inline embedding.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {resource.format === 'Picture' && (safeResourceUrl || safeThumbUrl) && (
+        <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 sm:p-6 space-y-3">
+          <div className="rounded-xl bg-[#F5F7FA] dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 overflow-hidden">
+            <img
+              src={safeResourceUrl || safeThumbUrl}
+              alt={resource.title}
+              className="w-full max-h-[420px] object-contain mx-auto"
+            />
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setOverlay({ type: 'image-viewer', resourceId: resource.id })}
+              className="min-h-[40px] px-4 rounded-xl bg-[#142B52] text-white text-xs font-semibold inline-flex items-center gap-2"
+            >
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Open Full Illustration Viewer</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6">
         <p className="text-xs font-medium text-[#4A90E2] mb-1">
-          {resource.format} · {resource.category} · {resource.duration}
+          {resource.format} · {resource.category}
+          {resource.subject ? ` · ${resource.subject}` : ''} · {resource.duration}
         </p>
         <h1 className="text-2xl font-bold text-[#142B52] dark:text-white mb-1">
           {resource.title}
         </h1>
         <p className="text-xs text-[#7B8794] dark:text-slate-400 mb-4">
-          Instructor: {resource.instructor}
+          Source / Instructor: {resource.instructor}
+          {resource.dateUploaded ? ` · Uploaded ${formatDeadlineLabel(resource.dateUploaded)}` : ''}
         </p>
         <p className="text-sm text-[#202B3C] dark:text-slate-300 leading-relaxed mb-4">
           {resource.description}
@@ -359,7 +621,7 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
             style={{ width: `${pct}%` }}
           />
         </div>
-        {safeResourceUrl && (
+        {safeResourceUrl && !isVideoUnavailable && (
           <div className="mt-4">
             <a
               href={safeResourceUrl}
@@ -367,7 +629,9 @@ export const LearningDetailScreen: React.FC<{ resourceId: string }> = ({ resourc
               rel="noopener noreferrer"
               className="min-h-[42px] px-4 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] text-white text-xs font-semibold inline-flex items-center gap-2"
             >
-              <span>Open Resource Material</span>
+              <span>
+                {resource.format === 'Video' ? 'Open Original Video Source' : 'Open Resource Material'}
+              </span>
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           </div>
@@ -551,14 +815,18 @@ export const EditProfileScreen: React.FC = () => {
 
   const [fullName, setFullName] = useState(profile.fullName);
   const [phoneNumber, setPhoneNumber] = useState(profile.phoneNumber ?? '');
+  const [gender, setGender] = useState(profile.gender ?? '');
   const [institution, setInstitution] = useState(profile.institution);
   const [department, setDepartment] = useState(profile.department);
+  const [faculty, setFaculty] = useState(profile.faculty ?? '');
   const [courseOfStudy, setCourseOfStudy] = useState(profile.courseOfStudy);
-  const [academicLevel, setAcademicLevel] = useState<AcademicLevel>(profile.academicLevel);
+  const [academicLevel, setAcademicLevel] = useState<StudentLevel>(profile.academicLevel);
   const [stateOfOrigin, setStateOfOrigin] = useState(profile.stateOfOrigin);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const isLegacyLevel = !(STUDENT_LEVEL_OPTIONS as readonly string[]).includes(academicLevel);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -566,8 +834,10 @@ export const EditProfileScreen: React.FC = () => {
     const validation = validateProfileUpdate({
       fullName,
       phoneNumber,
+      gender,
       institution,
       department,
+      faculty,
       courseOfStudy,
       academicLevel,
       stateOfOrigin,
@@ -582,8 +852,10 @@ export const EditProfileScreen: React.FC = () => {
       await updateStudentProfile({
         fullName,
         phoneNumber,
+        gender,
         institution,
         department,
+        faculty,
         courseOfStudy,
         academicLevel,
         stateOfOrigin,
@@ -720,20 +992,60 @@ export const EditProfileScreen: React.FC = () => {
           </div>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="edit-faculty" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Faculty
+            </label>
+            <input
+              id="edit-faculty"
+              type="text"
+              value={faculty}
+              onChange={(e) => setFaculty(e.target.value)}
+              placeholder="e.g. Faculty of Computing"
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            />
+            {errors.faculty && <p className="mt-1 text-xs text-red-600">{errors.faculty}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="edit-gender" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
+              Gender (Optional)
+            </label>
+            <select
+              id="edit-gender"
+              value={gender}
+              onChange={(e) => setGender(e.target.value)}
+              className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
+            >
+              {GENDER_OPTIONS.map((opt) => (
+                <option key={opt || 'unspecified'} value={opt}>
+                  {opt || 'Not specified'}
+                </option>
+              ))}
+            </select>
+            {errors.gender && <p className="mt-1 text-xs text-red-600">{errors.gender}</p>}
+          </div>
+        </div>
+
         <div>
           <label htmlFor="edit-level" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1.5">
-            Academic Level
+            Current Level
           </label>
           <select
             id="edit-level"
             value={academicLevel}
-            onChange={(e) => setAcademicLevel(e.target.value as AcademicLevel)}
+            onChange={(e) => setAcademicLevel(e.target.value as StudentLevel)}
             className="w-full min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#4A90E2]"
           >
-            <option value="High School">High School</option>
-            <option value="Undergraduate">Undergraduate</option>
-            <option value="Postgraduate">Postgraduate</option>
-            <option value="Doctoral">Doctoral</option>
+            {isLegacyLevel && (
+              <option value={academicLevel}>{formatStudentLevel(academicLevel)}</option>
+            )}
+            {STUDENT_LEVEL_OPTIONS.map((lvl) => (
+              <option key={lvl} value={lvl}>
+                {formatStudentLevel(lvl)}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -763,10 +1075,23 @@ export const SettingsScreen: React.FC = () => {
     darkMode,
     toggleDarkMode,
     profile,
+    isDemoSession,
+    isPasswordUser,
     updateStudentProfile,
+    changePassword,
     deleteStudentAccount,
     setOverlay,
   } = useEduReach();
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [pwErrors, setPwErrors] = useState<Record<string, string>>({});
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -776,13 +1101,53 @@ export const SettingsScreen: React.FC = () => {
     await updateStudentProfile({
       fullName: profile.fullName,
       phoneNumber: profile.phoneNumber,
+      gender: profile.gender,
       institution: profile.institution,
       department: profile.department,
+      faculty: profile.faculty,
       courseOfStudy: profile.courseOfStudy,
       academicLevel: profile.academicLevel,
       stateOfOrigin: profile.stateOfOrigin,
       notificationsEnabled: !profile.notificationsEnabled,
     });
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    const validation = validateChangePasswordForm({
+      currentPassword,
+      newPassword,
+      confirmNewPassword,
+    });
+    if (Object.keys(validation).length > 0) {
+      setPwErrors(validation as Record<string, string>);
+      return;
+    }
+    setPwErrors({});
+    setPwBusy(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPwSuccess('Your password has been updated securely.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const lower = msg.toLowerCase();
+      if (lower.includes('invalid-credential') || lower.includes('wrong-password')) {
+        setPwError('Your current password is incorrect. Please try again.');
+      } else if (lower.includes('requires-recent-login')) {
+        setPwError('For your security, please log out and sign back in before changing your password.');
+      } else if (lower.includes('weak-password')) {
+        setPwError('New password is too weak. Use at least 8 characters with letters and numbers.');
+      } else {
+        setPwError(msg);
+      }
+    } finally {
+      setPwBusy(false);
+    }
   };
 
   const handleDeleteAccount = async () => {
@@ -863,6 +1228,127 @@ export const SettingsScreen: React.FC = () => {
           >
             {profile.notificationsEnabled ? 'Enabled' : 'Paused'}
           </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <div className="flex items-start gap-3">
+            <Lock className="w-5 h-5 text-[#4A90E2] shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <h2 className="text-sm font-semibold text-[#142B52] dark:text-white">
+                Change Password
+              </h2>
+              <p className="text-xs text-[#7B8794] dark:text-slate-400 mt-0.5">
+                Update your EduReach login password by confirming your current password first.
+              </p>
+            </div>
+          </div>
+
+          {!isDemoSession && !isPasswordUser ? (
+            <p className="text-xs text-[#7B8794] dark:text-slate-400 bg-[#F5F7FA] dark:bg-slate-800 rounded-xl p-3.5 leading-relaxed">
+              You signed in with Google. Your password is managed directly through your Google account settings.
+            </p>
+          ) : (
+            <form onSubmit={handleChangePassword} noValidate className="space-y-3">
+              {isDemoSession && (
+                <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-3 leading-relaxed">
+                  You are viewing the demo workspace. Sign in with a registered email and password account to save a password change to Supabase.
+                </p>
+              )}
+              {pwSuccess && (
+                <div role="status" className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-700 dark:text-emerald-300">
+                  {pwSuccess}
+                </div>
+              )}
+              {pwError && (
+                <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                  {pwError}
+                </div>
+              )}
+              <div>
+                <label htmlFor="settings-current-pw" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1">
+                  Current Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="settings-current-pw"
+                    type={showCurrentPw ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Enter current password"
+                    className="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPw((v) => !v)}
+                    aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[#7B8794]"
+                  >
+                    {showCurrentPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                {pwErrors.currentPassword && (
+                  <p className="mt-1 text-xs text-red-600">{pwErrors.currentPassword}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="settings-new-pw" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1">
+                    New Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="settings-new-pw"
+                      type={showNewPw ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="8+ chars with a number"
+                      className="w-full min-h-[44px] pl-3.5 pr-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center text-[#7B8794]"
+                    >
+                      {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  {pwErrors.newPassword && (
+                    <p className="mt-1 text-xs text-red-600">{pwErrors.newPassword}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label htmlFor="settings-confirm-pw" className="block text-xs font-medium text-[#202B3C] dark:text-slate-200 mb-1">
+                    Confirm New Password
+                  </label>
+                  <input
+                    id="settings-confirm-pw"
+                    type={showNewPw ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-sm text-[#202B3C] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#3D52D5]"
+                  />
+                  {pwErrors.confirmNewPassword && (
+                    <p className="mt-1 text-xs text-red-600">{pwErrors.confirmNewPassword}</p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={pwBusy}
+                className="min-h-[44px] px-5 rounded-xl bg-[#3D52D5] hover:bg-[#3144ba] disabled:opacity-60 text-white text-xs font-semibold transition-colors"
+              >
+                {pwBusy ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </form>
+          )}
         </div>
 
         <div className="p-5">
@@ -951,7 +1437,7 @@ export const HelpSupportScreen: React.FC = () => {
             How is my learning progress saved?
           </h2>
           <p className="text-xs text-[#7B8794] dark:text-slate-400 leading-relaxed">
-            When you sign in with your EduReach account, completed lessons, saved resources, and bookmarked scholarships sync securely to Supabase PostgreSQL.
+            When you sign in with your EduReach account, completed lessons, saved resources, applications, and bookmarked scholarships sync securely to your Supabase database.
           </p>
         </div>
       </div>
@@ -983,10 +1469,215 @@ export const AboutEduReachScreen: React.FC = () => {
           EduReach · Learn · Access · Achieve
         </h2>
         <p className="text-sm text-[#202B3C] dark:text-slate-300 leading-relaxed">
-          Your Gateway to Quality Education. EduReach supports United Nations Sustainable Development Goal 4 by connecting students to scholarships, structured courses, and academic preparation guides.
+          Your Gateway to Quality Education. EduReach supports United Nations Sustainable Development Goal 4 by connecting students to scholarships, structured courses, educational video lessons, and visual learning diagrams.
         </p>
       </div>
     </div>
   );
 };
+
+export const ImageViewerScreen: React.FC<{ resourceId: string }> = ({ resourceId }) => {
+  const {
+    learningResources,
+    savedResourceIds,
+    toggleSaveResource,
+    learningProgress,
+    toggleLessonComplete,
+    setOverlay,
+  } = useEduReach();
+
+  const [zoomed, setZoomed] = useState(false);
+
+  const resource = learningResources.find((r) => r.id === resourceId);
+
+  useEffect(() => {
+    setZoomed(false);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [resourceId]);
+
+  if (!resource) {
+    return (
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800">
+        <p className="text-sm text-[#7B8794]">Educational illustration not found.</p>
+        <button
+          type="button"
+          onClick={() => setOverlay({ type: 'none' })}
+          className="mt-4 min-h-[44px] px-4 rounded-xl bg-[#142B52] text-white text-sm font-medium"
+        >
+          Back to Learning
+        </button>
+      </div>
+    );
+  }
+
+  const safeImageUrl =
+    sanitizeMediaUrl(resource.resourceUrl ?? resource.thumbnailUrl ?? '') ||
+    '/assets/illustrations/parts-of-computer.svg';
+  const isSaved = savedResourceIds.includes(resource.id);
+  const completed = learningProgress[resource.id] ?? [];
+  const studyLesson = resource.lessons[0];
+  const isStudied = studyLesson ? completed.includes(studyLesson.id) : false;
+
+  const relatedPictures = learningResources
+    .filter(
+      (r) =>
+        r.format === 'Picture' &&
+        r.id !== resource.id &&
+        r.category === resource.category
+    )
+    .slice(0, 3);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setOverlay({ type: 'none' })}
+          className="min-h-[44px] px-3 rounded-xl hover:bg-white dark:hover:bg-slate-800 text-sm font-medium text-[#142B52] dark:text-white inline-flex items-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Back to Learning</span>
+        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setZoomed((z) => !z)}
+            className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#142B52] dark:text-white inline-flex items-center gap-1.5"
+          >
+            {zoomed ? (
+              <>
+                <ZoomOut className="w-4 h-4" aria-hidden="true" />
+                <span>Fit to Screen</span>
+              </>
+            ) : (
+              <>
+                <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                <span>Zoom In</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleSaveResource(resource)}
+            className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+              isSaved
+                ? 'bg-[#3D52D5]/10 border-[#3D52D5] text-[#142B52] dark:text-[#8EC5FF]'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-[#202B3C] dark:text-white'
+            }`}
+          >
+            <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#3D52D5] text-[#3D52D5]' : ''}`} />
+            <span>{isSaved ? 'Saved' : 'Save Diagram'}</span>
+          </button>
+        </div>
+      </div>
+
+      <article className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden">
+        <div className="p-4 sm:p-6 bg-[#F5F7FA] dark:bg-slate-950/60 border-b border-slate-100 dark:border-slate-800 overflow-auto">
+          <img
+            src={safeImageUrl}
+            alt={resource.title}
+            className={`mx-auto rounded-xl bg-white shadow-sm transition-transform duration-200 ${
+              zoomed ? 'w-[1200px] max-w-none' : 'w-full max-w-4xl max-h-[540px] object-contain'
+            }`}
+          />
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-sky-600 dark:text-sky-400 inline-flex items-center gap-1.5 mb-1">
+                <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {resource.category}
+                  {resource.subject ? ` · ${resource.subject}` : ''}
+                </span>
+              </p>
+              <h1 className="text-2xl font-bold text-[#142B52] dark:text-white">
+                {resource.title}
+              </h1>
+              <p className="text-xs text-[#7B8794] dark:text-slate-400 mt-1">
+                Credit: {resource.instructor}
+                {resource.dateUploaded ? ` · Uploaded ${formatDeadlineLabel(resource.dateUploaded)}` : ''}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {studyLesson && (
+                <button
+                  type="button"
+                  onClick={() => toggleLessonComplete(resource, studyLesson.id)}
+                  className={`min-h-[42px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                    isStudied
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-[#142B52] hover:bg-[#1d3b6f] text-white'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{isStudied ? 'Studied' : 'Mark as Studied'}</span>
+                </button>
+              )}
+
+              <a
+                href={safeImageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#142B52] dark:text-white inline-flex items-center gap-1.5"
+              >
+                <span>Open Full Image</span>
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          <p className="text-sm text-[#202B3C] dark:text-slate-300 leading-relaxed">
+            {resource.description}
+          </p>
+
+          {studyLesson?.content && (
+            <div className="p-4 rounded-xl bg-[#F5F7FA] dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+              <p className="text-xs font-semibold text-[#142B52] dark:text-white mb-1">
+                Study Guide Takeaways
+              </p>
+              <p className="text-xs sm:text-sm text-[#202B3C] dark:text-slate-300 leading-relaxed">
+                {studyLesson.content}
+              </p>
+            </div>
+          )}
+        </div>
+      </article>
+
+      {relatedPictures.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-[#142B52] dark:text-white">
+            More in {resource.category}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {relatedPictures.map((rel) => (
+              <button
+                key={rel.id}
+                type="button"
+                onClick={() => setOverlay({ type: 'image-viewer', resourceId: rel.id })}
+                className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-[#3D52D5] rounded-2xl overflow-hidden text-left transition-colors"
+              >
+                <img
+                  src={sanitizeMediaUrl(rel.resourceUrl ?? rel.thumbnailUrl ?? '')}
+                  alt={rel.title}
+                  className="w-full h-32 object-contain bg-white border-b border-slate-100 dark:border-slate-800"
+                />
+                <div className="p-3">
+                  <p className="text-xs font-semibold text-[#142B52] dark:text-white truncate">
+                    {rel.title}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
 

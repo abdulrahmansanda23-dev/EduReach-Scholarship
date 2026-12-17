@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="OSI Model – Seven Networking Layers">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFF"/>
+      <stop offset="100%" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3D52D5"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#142B52"/>
+    </marker>
+  </defs>
+  <rect width="800" height="500" rx="20" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="68" fill="#142B52"/>
+  <rect x="0" y="64" width="800" height="4" fill="#6366F1"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">OSI Model – Seven Networking Layers</text>
+  <text x="32" y="54" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#BFD7FF">Standardized 7-layer framework explaining how data moves from applications across physical cables</text>
+  <text x="768" y="42" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#8EC5FF">EDUREACH VISUAL GUIDE</text>
+  
+    
+        <rect x="48" y="92" width="230" height="44" rx="8" fill="#1E3A8A"/>
+        <text x="64" y="119" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">7. Application Layer</text>
+        <rect x="290" y="92" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="119" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">HTTP, HTTPS, FTP, DNS, SMTP</text>
+        <rect x="522" y="92" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="119" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">User interface &amp; network services</text>
+      
+        <rect x="48" y="146" width="230" height="44" rx="8" fill="#1D4ED8"/>
+        <text x="64" y="173" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">6. Presentation Layer</text>
+        <rect x="290" y="146" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="173" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">TLS Encryption, JPEG, UTF-8</text>
+        <rect x="522" y="146" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="173" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Format, compression &amp; encryption</text>
+      
+        <rect x="48" y="200" width="230" height="44" rx="8" fill="#2563EB"/>
+        <text x="64" y="227" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">5. Session Layer</text>
+        <rect x="290" y="200" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="227" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">NetBIOS, RPC, Auth Sessions</text>
+        <rect x="522" y="200" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="227" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">Establishes &amp; maintains connections</text>
+      
+        <rect x="48" y="254" width="230" height="44" rx="8" fill="#0284C7"/>
+        <text x="64" y="281" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">4. Transport Layer</text>
+        <rect x="290" y="254" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="281" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">TCP, UDP (Segments &amp; Ports)</text>
+        <rect x="522" y="254" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="281" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">Reliable delivery &amp; flow control</text>
+      
+        <rect x="48" y="308" width="230" height="44" rx="8" fill="#0D9488"/>
+        <text x="64" y="335" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">3. Network Layer</text>
+        <rect x="290" y="308" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="335" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">IPv4, IPv6, ICMP (Packets)</text>
+        <rect x="522" y="308" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="335" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">Logical IP addressing &amp; routing</text>
+      
+        <rect x="48" y="362" width="230" height="44" rx="8" fill="#059669"/>
+        <text x="64" y="389" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">2. Data Link Layer</text>
+        <rect x="290" y="362" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="389" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">Ethernet, Wi-Fi, MAC (Frames)</text>
+        <rect x="522" y="362" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="389" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">Node-to-node physical framing</text>
+      
+        <rect x="48" y="416" width="230" height="44" rx="8" fill="#334155"/>
+        <text x="64" y="443" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">1. Physical Layer</text>
+        <rect x="290" y="416" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+        <text x="304" y="443" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="600" fill="#142B52">Fiber Optics, Copper, Radio (Bits)</text>
+        <rect x="522" y="416" width="230" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.5"/>
+        <text x="536" y="443" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#475569">Raw electrical/light 0s and 1s</text>
+      
+    
+</svg>

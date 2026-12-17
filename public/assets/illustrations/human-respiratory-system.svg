@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Human Respiratory System">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFF"/>
+      <stop offset="100%" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3D52D5"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#142B52"/>
+    </marker>
+  </defs>
+  <rect width="800" height="500" rx="20" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="68" fill="#142B52"/>
+  <rect x="0" y="64" width="800" height="4" fill="#0EA5E9"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Human Respiratory System</text>
+  <text x="32" y="54" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#BFD7FF">How oxygen enters the lungs and carbon dioxide leaves the bloodstream during gas exchange</text>
+  <text x="768" y="42" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#8EC5FF">EDUREACH VISUAL GUIDE</text>
+  
+    <!-- Anatomy Illustration -->
+    <rect x="64" y="96" width="275" height="368" rx="40" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+    <!-- Nasal + Pharynx -->
+    <rect x="190" y="114" width="24" height="32" rx="8" fill="#BAE6FD" stroke="#0284C7" stroke-width="2"/>
+    <!-- Trachea -->
+    <rect x="194" y="146" width="16" height="84" rx="4" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+    <line x1="194" y1="164" x2="210" y2="164" stroke="#0284C7" stroke-width="2"/>
+    <line x1="194" y1="182" x2="210" y2="182" stroke="#0284C7" stroke-width="2"/>
+    <line x1="194" y1="200" x2="210" y2="200" stroke="#0284C7" stroke-width="2"/>
+    <!-- Lungs -->
+    <path d="M 186 226 C 142 222, 102 268, 106 348 C 110 384, 152 388, 184 368 Z" fill="#FDA4AF" stroke="#E11D48" stroke-width="2.5"/>
+    <path d="M 218 226 C 262 222, 302 268, 298 348 C 294 384, 252 388, 220 368 Z" fill="#FDA4AF" stroke="#E11D48" stroke-width="2.5"/>
+    <!-- Bronchi -->
+    <path d="M 202 225 L 154 275 M 154 275 L 136 305 M 154 275 L 166 312" stroke="#9F1239" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 202 225 L 250 275 M 250 275 L 268 305 M 250 275 L 238 312" stroke="#9F1239" stroke-width="4" stroke-linecap="round"/>
+    <!-- Diaphragm -->
+    <path d="M 102 406 Q 202 372 302 406" fill="none" stroke="#B45309" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Explanation Cards -->
+    
+      <line x1="214" y1="130" x2="368" y2="132" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <rect x="372" y="110" width="380" height="50" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.8"/>
+      <text x="388" y="130" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#142B52">1. Nasal Cavity &amp; Pharynx</text>
+      <text x="388" y="148" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Warms, filters, and moistens inhaled air</text>
+    
+      <line x1="210" y1="186" x2="368" y2="198" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <rect x="372" y="176" width="380" height="50" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.8"/>
+      <text x="388" y="196" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#142B52">2. Trachea (Windpipe)</text>
+      <text x="388" y="214" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Cartilage-ringed airway leading to chest</text>
+    
+      <line x1="255" y1="274" x2="368" y2="264" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <rect x="372" y="242" width="380" height="50" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.8"/>
+      <text x="388" y="262" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#142B52">3. Bronchi &amp; Bronchioles</text>
+      <text x="388" y="280" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Branching tubes carrying air into both lungs</text>
+    
+      <line x1="270" y1="326" x2="368" y2="330" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <rect x="372" y="308" width="380" height="50" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.8"/>
+      <text x="388" y="328" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#142B52">4. Alveoli (Air Sacs)</text>
+      <text x="388" y="346" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">O2 enters blood; CO2 exits for exhalation</text>
+    
+      <line x1="256" y1="396" x2="368" y2="400" stroke="#0284C7" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <rect x="372" y="378" width="380" height="50" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.8"/>
+      <text x="388" y="398" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" fill="#142B52">5. Diaphragm Muscle</text>
+      <text x="388" y="416" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Contracts downward to draw air into lungs</text>
+    
+    
+</svg>

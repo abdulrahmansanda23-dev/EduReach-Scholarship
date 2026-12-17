@@ -1,8 +1,5 @@
-import firebaseRulesPlugin from '@firebase/eslint-plugin-security-rules';
-
 export default [
   {
-    ignores: ['dist/**/*', 'android/**/*'],
+    ignores: ['dist/**/*', 'android/**/*', 'supabase/**/*', 'node_modules/**/*'],
   },
-  firebaseRulesPlugin.configs['flat/recommended'],
 ];

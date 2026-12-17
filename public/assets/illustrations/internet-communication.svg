@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Internet Communication &amp; HTTPS Request Flow">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFF"/>
+      <stop offset="100%" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3D52D5"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#142B52"/>
+    </marker>
+  </defs>
+  <rect width="800" height="500" rx="20" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="68" fill="#142B52"/>
+  <rect x="0" y="64" width="800" height="4" fill="#059669"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Internet Communication &amp; HTTPS Request Flow</text>
+  <text x="32" y="54" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#BFD7FF">How a student browser securely fetches educational content using DNS, TCP/IP, and HTTPS</text>
+  <text x="768" y="42" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#8EC5FF">EDUREACH VISUAL GUIDE</text>
+  
+    <!-- Step 1 -->
+    <rect x="44" y="138" width="150" height="175" rx="14" fill="#FFFFFF" stroke="#142B52" stroke-width="2.5"/>
+    <text x="119" y="172" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#142B52">Student Browser</text>
+    <text x="119" y="198" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Requests URL:</text>
+    <rect x="58" y="210" width="122" height="28" rx="6" fill="#EFF6FF"/>
+    <text x="119" y="229" text-anchor="middle" font-family="monospace" font-size="10" fill="#1E40AF">edureach.org</text>
+    <text x="119" y="270" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#059669" font-weight="700">1. Client Initiates</text>
+
+    <!-- Step 2: DNS -->
+    <rect x="234" y="138" width="142" height="175" rx="14" fill="#EFF6FF" stroke="#3D52D5" stroke-width="2.5"/>
+    <text x="305" y="172" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#142B52">DNS Resolver</text>
+    <text x="305" y="198" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">Translates domain</text>
+    <text x="305" y="216" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#475569">to IP address:</text>
+    <text x="305" y="242" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#3D52D5">198.51.100.42</text>
+    <text x="305" y="274" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#142B52">2. Address Lookup</text>
+
+    <!-- Step 3: TLS/HTTPS -->
+    <rect x="416" y="138" width="142" height="175" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2.5"/>
+    <text x="487" y="172" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#065F46">HTTPS / TLS</text>
+    <text x="487" y="198" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#334155">Encrypts data</text>
+    <text x="487" y="216" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#334155">packets over TCP/IP</text>
+    <text x="487" y="244" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#059669">TLS 1.3 Encrypted</text>
+    <text x="487" y="274" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#065F46">3. Secure Channel</text>
+
+    <!-- Step 4: Web Server -->
+    <rect x="598" y="138" width="158" height="175" rx="14" fill="#142B52"/>
+    <text x="677" y="172" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Web Server</text>
+    <text x="677" y="198" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#BFD7FF">Returns HTML, Videos</text>
+    <text x="677" y="216" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#BFD7FF">&amp; JSON API Data</text>
+    <text x="677" y="244" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="#4ADE80">HTTP 200 OK</text>
+    <text x="677" y="274" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">4. Server Response</text>
+
+    <!-- Arrows -->
+    <path d="M 194 225 L 230 225" stroke="#3D52D5" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M 376 225 L 412 225" stroke="#059669" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M 558 225 L 594 225" stroke="#059669" stroke-width="3" marker-end="url(#arrow)"/>
+
+    <!-- Bottom summary -->
+    <rect x="44" y="352" width="712" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+    <text x="68" y="384" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#142B52">Why HTTPS Matters for Online Education:</text>
+    <text x="68" y="410" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#334155">• Confidentiality: Passwords, student applications, and messages stay encrypted in transit.</text>
+    <text x="68" y="434" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#334155">• Integrity &amp; Trust: Verifies you are connected to the authentic educational server.</text>
+    
+</svg>

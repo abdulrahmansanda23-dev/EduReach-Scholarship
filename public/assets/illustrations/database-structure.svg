@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="Relational Database Structure (ERD)">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFF"/>
+      <stop offset="100%" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3D52D5"/>
+    </marker>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#142B52"/>
+    </marker>
+  </defs>
+  <rect width="800" height="500" rx="20" fill="url(#bg)"/>
+  <rect x="0" y="0" width="800" height="68" fill="#142B52"/>
+  <rect x="0" y="64" width="800" height="4" fill="#0F766E"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Relational Database Structure (ERD)</text>
+  <text x="32" y="54" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#BFD7FF">How tables, rows, Primary Keys (PK), and Foreign Keys (FK) organize educational data</text>
+  <text x="768" y="42" text-anchor="end" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#8EC5FF">EDUREACH VISUAL GUIDE</text>
+  
+    <!-- STUDENTS TABLE -->
+    <rect x="44" y="106" width="215" height="220" rx="12" fill="#FFFFFF" stroke="#142B52" stroke-width="2.5"/>
+    <rect x="44" y="106" width="215" height="42" rx="12" fill="#142B52"/>
+    <rect x="44" y="132" width="215" height="16" fill="#142B52"/>
+    <text x="151" y="133" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">USERS (Students)</text>
+    <text x="60" y="174" font-family="monospace" font-size="12" font-weight="700" fill="#B45309">PK uid (string)</text>
+    <text x="60" y="200" font-family="monospace" font-size="12" fill="#1E293B">fullName (string)</text>
+    <text x="60" y="226" font-family="monospace" font-size="12" fill="#1E293B">email (string)</text>
+    <text x="60" y="252" font-family="monospace" font-size="12" fill="#1E293B">institution (string)</text>
+    <text x="60" y="278" font-family="monospace" font-size="12" fill="#1E293B">department (string)</text>
+    <text x="60" y="304" font-family="monospace" font-size="12" fill="#1E293B">role (student|admin)</text>
+
+    <!-- ENROLLMENTS / PROGRESS TABLE -->
+    <rect x="295" y="136" width="215" height="190" rx="12" fill="#FFFFFF" stroke="#3D52D5" stroke-width="2.5"/>
+    <rect x="295" y="136" width="215" height="42" rx="12" fill="#3D52D5"/>
+    <rect x="295" y="162" width="215" height="16" fill="#3D52D5"/>
+    <text x="402" y="163" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">LEARNING_PROGRESS</text>
+    <text x="311" y="204" font-family="monospace" font-size="12" font-weight="700" fill="#B45309">PK progressId</text>
+    <text x="311" y="230" font-family="monospace" font-size="12" font-weight="700" fill="#2563EB">FK userId → users.uid</text>
+    <text x="311" y="256" font-family="monospace" font-size="12" font-weight="700" fill="#059669">FK resourceId</text>
+    <text x="311" y="282" font-family="monospace" font-size="12" fill="#1E293B">progressPercentage</text>
+    <text x="311" y="308" font-family="monospace" font-size="12" fill="#1E293B">completionStatus</text>
+
+    <!-- RESOURCES TABLE -->
+    <rect x="546" y="106" width="215" height="220" rx="12" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
+    <rect x="546" y="106" width="215" height="42" rx="12" fill="#059669"/>
+    <rect x="546" y="132" width="215" height="16" fill="#059669"/>
+    <text x="653" y="133" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">LEARNING_RESOURCES</text>
+    <text x="562" y="174" font-family="monospace" font-size="12" font-weight="700" fill="#B45309">PK resourceId</text>
+    <text x="562" y="200" font-family="monospace" font-size="12" fill="#1E293B">title (string)</text>
+    <text x="562" y="226" font-family="monospace" font-size="12" fill="#1E293B">category (string)</text>
+    <text x="562" y="252" font-family="monospace" font-size="12" fill="#1E293B">format (Video|Picture)</text>
+    <text x="562" y="278" font-family="monospace" font-size="12" fill="#1E293B">fileUrl (string)</text>
+    <text x="562" y="304" font-family="monospace" font-size="12" fill="#1E293B">status (published)</text>
+
+    <!-- Relationship Lines -->
+    <path d="M 259 228 L 295 228" stroke="#3D52D5" stroke-width="3" marker-end="url(#arrow)"/>
+    <path d="M 546 252 L 510 252" stroke="#059669" stroke-width="3" marker-end="url(#arrowDark)"/>
+
+    <!-- Legend Card -->
+    <rect x="44" y="362" width="717" height="104" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+    <text x="68" y="392" font-family="Inter,system-ui,sans-serif" font-size="14" font-weight="700" fill="#142B52">Key Relational &amp; Document Database Concepts:</text>
+    <text x="68" y="418" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#334155">• Primary Key (PK): Uniquely identifies every record (e.g. student UID or resourceId).</text>
+    <text x="68" y="442" font-family="Inter,system-ui,sans-serif" font-size="13" fill="#334155">• Foreign Key (FK): Connects child records (progress) cleanly to parent entities (users &amp; resources).</text>
+    
+</svg>

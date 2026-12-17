@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useEduReach } from '../context/EduReachContext';
 import { MainTab } from '../types/edureach';
+import { formatRoleLabel, formatStudentLevel, isAdminRole } from '../utils/edureachLogic';
 import { HomeDashboard } from './HomeDashboard';
 import { ScholarshipsModule } from './ScholarshipsModule';
 import { LearningModule } from './LearningModule';
@@ -24,6 +25,7 @@ import {
   AboutEduReachScreen,
   EditProfileScreen,
   HelpSupportScreen,
+  ImageViewerScreen,
   LearningDetailScreen,
   NotificationsScreen,
   SavedScholarshipsScreen,
@@ -54,10 +56,9 @@ export const MainShell: React.FC = () => {
   } = useEduReach();
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const navItems =
-    profile.role === 'admin'
-      ? [...BASE_NAV_ITEMS, { id: 'admin' as MainTab, label: 'Admin', icon: ShieldCheck }]
-      : BASE_NAV_ITEMS;
+  const navItems = isAdminRole(profile.role)
+    ? [...BASE_NAV_ITEMS, { id: 'admin' as MainTab, label: 'Admin', icon: ShieldCheck }]
+    : BASE_NAV_ITEMS;
 
   const handleNavClick = (tab: MainTab) => {
     setOverlay({ type: 'none' });
@@ -73,6 +74,9 @@ export const MainShell: React.FC = () => {
     }
     if (overlay.type === 'learning-detail') {
       return <LearningDetailScreen resourceId={overlay.resourceId} />;
+    }
+    if (overlay.type === 'image-viewer') {
+      return <ImageViewerScreen resourceId={overlay.resourceId} />;
     }
     if (overlay.type === 'notifications') {
       return <NotificationsScreen />;
@@ -90,7 +94,7 @@ export const MainShell: React.FC = () => {
       return <AboutEduReachScreen />;
     }
 
-    if (activeTab === 'admin' && profile.role === 'admin') return <AdminDashboard />;
+    if (activeTab === 'admin' && isAdminRole(profile.role)) return <AdminDashboard />;
     if (activeTab === 'scholarships') return <ScholarshipsModule />;
     if (activeTab === 'learning') return <LearningModule />;
     if (activeTab === 'profile') return <ProfileModule />;
@@ -187,7 +191,11 @@ export const MainShell: React.FC = () => {
 
         <div className="pt-4 border-t border-white/10 px-2">
           <p className="text-xs font-medium text-white truncate">{profile.fullName}</p>
-          <p className="text-[11px] text-slate-300 truncate">{profile.academicLevel}</p>
+          <p className="text-[11px] text-slate-300 truncate">
+            {isAdminRole(profile.role)
+              ? formatRoleLabel(profile.role)
+              : formatStudentLevel(profile.academicLevel)}
+          </p>
         </div>
       </aside>
 

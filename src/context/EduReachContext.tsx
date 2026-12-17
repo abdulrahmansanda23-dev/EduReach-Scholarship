@@ -1,13 +1,35 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { User as SupabaseUser } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import {
-  fetchStudentWorkspaceData,
+  clearSupabaseAuthStorage,
+  isDemoModeAllowed,
+  isSupabaseConfigured,
+  requireSupabase,
+  setRememberSession,
+  supabase,
+  supabaseConfigError,
+} from '../lib/supabase';
+import {
+  adminBroadcastSupabaseNotification,
+  adminCreateSupabaseAnnouncement,
+  adminDeleteSupabaseAnnouncement,
+  adminDeleteSupabaseResource,
+  adminDeleteSupabaseScholarship,
+  adminSetSupabaseRegistrationsOpen,
+  adminSetSupabaseUserRole,
+  adminToggleSupabaseScholarshipStatus,
+  adminUpdateSupabaseApplicationStatus,
+  adminUpdateSupabaseUserStatus,
+  adminUpsertSupabaseResource,
+  adminUpsertSupabaseScholarship,
+  clearSignedUrlCaches,
+  deleteSupabaseAccount,
+  fetchAuthSettings,
   fetchSupabaseAdminOverview,
-  fetchUserProfileAndRole,
-  invokeAdminAction,
-  invokeDeleteAccount,
-  markSupabaseNotificationRead,
+  fetchSupabaseWorkspaceData,
+  markSupabaseNotificationsRead,
+  submitSupabaseApplication,
+  subscribeUserNotifications,
   toggleSupabaseSavedResource,
   toggleSupabaseSavedScholarship,
   updateSupabaseProfile,
@@ -20,16 +42,21 @@ import {
   DEMO_NOTIFICATIONS,
   DEMO_SCHOLARSHIPS,
 } from '../data/demoData';
+import { LEARNING_RESOURCE_IDS, SCHOLARSHIP_IDS } from '../data/catalogIds';
 import {
-  AcademicLevel,
+  AccountStatus,
   AdminDashboardStats,
   Announcement,
+  ApplicationStatus,
+  AuthAppSettings,
   LearningProgressMap,
   LearningResource,
   MainTab,
   PublicationStatus,
   Scholarship,
+  ScholarshipApplication,
   ScreenOverlay,
+  StudentLevel,
   StudentNotification,
   StudentProfile,
   UserRole,
@@ -37,11 +64,15 @@ import {
 import {
   AuthStatus,
   calculateResourceProgress,
-  deriveInitials,
+  canAssignAdminRole,
+  canToggleAccountStatus,
+  isAdminRole,
+  isSuperAdminRole,
   resolveSessionState,
   resolveStageAfterAuthChange,
+  sanitizeCachedDemoProfile,
   SessionStage,
-  truncateForBlueprint,
+  validateUploadFile,
 } from '../utils/edureachLogic';
 
 export type AppStage = SessionStage;
@@ -50,6 +81,7 @@ const STORAGE_KEY_SAVED = 'edureach_saved_scholarships_v3';
 const STORAGE_KEY_SAVED_RESOURCES = 'edureach_saved_resources_v3';
 const STORAGE_KEY_PROGRESS = 'edureach_learning_progress_v3';
 const STORAGE_KEY_NOTIFS = 'edureach_notifications_v3';
+const STORAGE_KEY_APPS = 'edureach_applications_v3';
 const STORAGE_KEY_PROFILE = 'edureach_demo_profile_v3';
 const STORAGE_KEY_DARK = 'edureach_dark_mode_v3';
 const STORAGE_KEY_STAGE = 'edureach_demo_authed_v3';
@@ -58,18 +90,63 @@ const DEFAULT_AVATAR = '/src/assets/images/student_avatar_1796640548978.jpg';
 
 const DEFAULT_DEMO_PROFILE: StudentProfile = {
   uid: 'demo-student-01',
-  fullName: 'Abdulrahman Sanda Adamu',
-  email: 'abdulrahmansanda23@gmail.com',
+  fullName: 'Amina Musa',
+  email: 'student@example.edu',
   phoneNumber: '+234 800 000 0000',
+  gender: '',
   institution: 'Partner University',
-  department: 'Faculty of Computing',
+  department: 'Computer Science',
+  faculty: 'Faculty of Computing',
   courseOfStudy: 'B.Sc. Computer Science',
   academicLevel: 'Undergraduate',
   stateOfOrigin: 'Zamfara State',
   photoUrl: DEFAULT_AVATAR,
   notificationsEnabled: true,
   role: 'student',
+  accountStatus: 'active',
   isDemoUser: true,
+};
+
+const EMPTY_AUTH_PROFILE: StudentProfile = {
+  uid: '',
+  fullName: 'EduReach Student',
+  email: '',
+  phoneNumber: '',
+  gender: '',
+  institution: '',
+  department: '',
+  faculty: '',
+  courseOfStudy: '',
+  academicLevel: 'Undergraduate',
+  stateOfOrigin: '',
+  photoUrl: '',
+  notificationsEnabled: true,
+  role: 'student',
+  accountStatus: 'active',
+  isDemoUser: false,
+};
+
+const EMPTY_ADMIN_STATS: AdminDashboardStats = {
+  totalStudents: 0,
+  totalScholarships: 0,
+  publishedScholarships: 0,
+  totalResources: 0,
+  publishedResources: 0,
+  totalAnnouncements: 0,
+  totalApplications: 0,
+};
+
+const DEFAULT_DEMO_SAVED_SCHOLARSHIPS: string[] = [
+  SCHOLARSHIP_IDS['sch-global-stem-2027'],
+  SCHOLARSHIP_IDS['sch-chevening-leaders'],
+];
+
+const DEFAULT_DEMO_SAVED_RESOURCES: string[] = [
+  LEARNING_RESOURCE_IDS['vid-cs-intro'],
+];
+
+const DEFAULT_DEMO_PROGRESS: LearningProgressMap = {
+  [LEARNING_RESOURCE_IDS['res-scholarship-essay']]: ['l1', 'l2'],
 };
 
 interface EduReachContextValue {
@@ -85,14 +162,18 @@ interface EduReachContextValue {
   isAuthenticated: boolean;
   isDemoSession: boolean;
   isSupabaseBackend: boolean;
+  isDemoModeAllowed: boolean;
+  supabaseConfigError: string | null;
   isPasswordRecovery: boolean;
+  isPasswordUser: boolean;
+  authSettings: AuthAppSettings;
   authError: string | null;
   clearAuthError: () => void;
   workspaceLoading: boolean;
   workspaceError: string | null;
   clearWorkspaceError: () => void;
   refreshSession: () => Promise<void>;
-  user: SupabaseUser | null;
+  user: User | null;
   profile: StudentProfile;
   scholarships: Scholarship[];
   learningResources: LearningResource[];
@@ -101,6 +182,7 @@ interface EduReachContextValue {
   savedResourceIds: string[];
   learningProgress: LearningProgressMap;
   notifications: StudentNotification[];
+  applications: ScholarshipApplication[];
   darkMode: boolean;
   globalSearchQuery: string;
   setGlobalSearchQuery: (q: string) => void;
@@ -112,48 +194,68 @@ interface EduReachContextValue {
   toggleLessonComplete: (resource: LearningResource, lessonId: string) => Promise<void>;
   markNotificationRead: (notificationId: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
+  submitScholarshipApplication: (input: {
+    scholarship: Scholarship;
+    statement: string;
+    documentFile?: File | null;
+  }) => Promise<ScholarshipApplication>;
   updateStudentProfile: (updates: {
     fullName: string;
     phoneNumber?: string;
+    gender?: string;
     institution: string;
     department: string;
+    faculty?: string;
     courseOfStudy: string;
-    academicLevel: AcademicLevel;
+    academicLevel: StudentLevel;
     stateOfOrigin: string;
     notificationsEnabled?: boolean;
   }) => Promise<void>;
   uploadProfileAvatar: (file: File) => Promise<void>;
-  loginWithEmail: (email: string, password: string) => Promise<void>;
+  loginWithEmail: (email: string, password: string, rememberSession?: boolean) => Promise<void>;
+  loginWithGoogle: (rememberSession?: boolean) => Promise<void>;
   registerWithEmail: (input: {
     fullName: string;
     email: string;
     phoneNumber?: string;
+    gender?: string;
     institution: string;
     department: string;
-    courseOfStudy: string;
-    academicLevel: AcademicLevel;
+    faculty?: string;
+    courseOfStudy?: string;
+    academicLevel: StudentLevel;
     stateOfOrigin: string;
     password: string;
   }) => Promise<{ requiresEmailVerification: boolean }>;
-  resendVerificationEmail: (email: string) => Promise<void>;
+  resendVerificationEmail: (email?: string) => Promise<void>;
+  checkEmailVerification: () => Promise<boolean>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   deleteStudentAccount: () => Promise<void>;
   enterDemoMode: (role?: UserRole) => void;
   logout: () => Promise<void>;
   // Admin Dashboard state & actions
   adminStats: AdminDashboardStats;
   adminStudents: StudentProfile[];
+  adminApplications: ScholarshipApplication[];
   loadAdminDashboard: () => Promise<void>;
-  adminUpsertScholarship: (input: Omit<Scholarship, 'initials'>) => Promise<void>;
+  adminSetRegistrationsOpen: (open: boolean) => Promise<void>;
+  adminToggleStudentStatus: (student: StudentProfile, status: AccountStatus) => Promise<void>;
+  adminSetStudentRole: (student: StudentProfile, nextRole: 'student' | 'admin') => Promise<void>;
+  adminUpsertScholarship: (
+    input: Omit<Scholarship, 'initials'>,
+    bannerFile?: File | null
+  ) => Promise<void>;
   adminToggleScholarshipStatus: (id: string, status: PublicationStatus) => Promise<void>;
   adminDeleteScholarship: (id: string) => Promise<void>;
-  adminUpsertResource: (resource: LearningResource) => Promise<void>;
+  adminUpsertResource: (resource: LearningResource, materialFile?: File | null) => Promise<void>;
   adminDeleteResource: (id: string) => Promise<void>;
   adminCreateAnnouncement: (input: {
     title: string;
     summary: string;
     actionTab: 'home' | 'scholarships' | 'learning';
+    imageUrl?: string;
   }) => Promise<void>;
   adminDeleteAnnouncement: (id: string) => Promise<void>;
   adminBroadcastNotification: (input: {
@@ -161,11 +263,16 @@ interface EduReachContextValue {
     message: string;
     category: StudentNotification['category'];
   }) => Promise<number>;
+  adminUpdateApplicationStatus: (
+    application: ScholarshipApplication,
+    status: ApplicationStatus
+  ) => Promise<void>;
 }
 
 const EduReachContext = createContext<EduReachContextValue | undefined>(undefined);
 
-function readJsonStorage<T>(key: string, fallback: T): T {
+function readDemoJsonStorage<T>(key: string, fallback: T): T {
+  if (!isDemoModeAllowed || typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
@@ -175,20 +282,74 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function writeDemoJsonStorage(key: string, value: unknown): void {
+  if (!isDemoModeAllowed || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearAllUserLocalStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const keys = [
+      STORAGE_KEY_SAVED,
+      STORAGE_KEY_SAVED_RESOURCES,
+      STORAGE_KEY_PROGRESS,
+      STORAGE_KEY_NOTIFS,
+      STORAGE_KEY_APPS,
+      STORAGE_KEY_PROFILE,
+      STORAGE_KEY_STAGE,
+    ];
+    for (const key of keys) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function hasPasswordIdentity(user: User | null): boolean {
+  if (!user) return false;
+  if (user.app_metadata?.provider === 'email') return true;
+  if (
+    Array.isArray(user.app_metadata?.providers) &&
+    user.app_metadata.providers.includes('email')
+  ) {
+    return true;
+  }
+  return Boolean(user.identities?.some((identity) => identity.provider === 'email'));
+}
+
 export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Autostart and cached demo sessions are strictly disabled outside development mode.
   const isAutostart =
+    isDemoModeAllowed &&
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const [hasDemoSession, setHasDemoSession] = useState<boolean>(() => {
+    if (!isDemoModeAllowed) return false;
     if (isAutostart) return true;
-    return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(STORAGE_KEY_STAGE));
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEY_STAGE) === '1';
+    } catch {
+      return false;
+    }
   });
 
   const [stage, setStage] = useState<AppStage>(() => {
-    if (isAutostart) return 'main';
-    if (typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEY_STAGE)) {
-      return 'main';
+    if (isDemoModeAllowed && isAutostart) return 'main';
+    if (isDemoModeAllowed) {
+      try {
+        if (typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEY_STAGE) === '1') {
+          return 'main';
+        }
+      } catch {
+        // Ignore
+      }
     }
     return 'splash';
   });
@@ -196,393 +357,593 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [overlay, setOverlay] = useState<ScreenOverlay>({ type: 'none' });
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
-  const [supabaseUser, setSupabaseUser] = useState<SupabaseUser | null>(null);
+  const [authUser, setAuthUser] = useState<User | null>(null);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [authSettings, setAuthSettings] = useState<AuthAppSettings>({ registrationsOpen: true });
   const [authError, setAuthError] = useState<string | null>(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [globalSearchQuery, setGlobalSearchQuery] = useState('');
   const [learningFormatFilter, setLearningFormatFilter] = useState('All');
 
+  const inFlightHydrationRef = useRef<{ uid: string; promise: Promise<void> } | null>(null);
+  const pendingEmailRef = useRef<string | null>(null);
+
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return window.localStorage.getItem(STORAGE_KEY_DARK) === 'true';
+    try {
+      return window.localStorage.getItem(STORAGE_KEY_DARK) === '1';
+    } catch {
+      return false;
+    }
   });
 
   const [profile, setProfile] = useState<StudentProfile>(() =>
-    typeof window !== 'undefined'
-      ? readJsonStorage<StudentProfile>(STORAGE_KEY_PROFILE, DEFAULT_DEMO_PROFILE)
-      : DEFAULT_DEMO_PROFILE
+    hasDemoSession
+      ? sanitizeCachedDemoProfile(
+          readDemoJsonStorage<unknown>(STORAGE_KEY_PROFILE, null),
+          DEFAULT_DEMO_PROFILE
+        )
+      : EMPTY_AUTH_PROFILE
   );
 
-  const [scholarships, setScholarships] = useState<Scholarship[]>(DEMO_SCHOLARSHIPS);
-  const [learningResources, setLearningResources] = useState<LearningResource[]>(
-    DEMO_LEARNING_RESOURCES
+  const [scholarships, setScholarships] = useState<Scholarship[]>(() =>
+    hasDemoSession ? DEMO_SCHOLARSHIPS : []
   );
-  const [announcements, setAnnouncements] = useState<Announcement[]>(DEMO_ANNOUNCEMENTS);
-
+  const [learningResources, setLearningResources] = useState<LearningResource[]>(() =>
+    hasDemoSession ? DEMO_LEARNING_RESOURCES : []
+  );
+  const [announcements, setAnnouncements] = useState<Announcement[]>(() =>
+    hasDemoSession ? DEMO_ANNOUNCEMENTS : []
+  );
   const [savedScholarshipIds, setSavedScholarshipIds] = useState<string[]>(() =>
-    typeof window !== 'undefined'
-      ? readJsonStorage<string[]>(STORAGE_KEY_SAVED, ['sch-aa-yari-zamfara'])
-      : ['sch-aa-yari-zamfara']
+    hasDemoSession
+      ? readDemoJsonStorage<string[]>(STORAGE_KEY_SAVED, DEFAULT_DEMO_SAVED_SCHOLARSHIPS)
+      : []
   );
-
   const [savedResourceIds, setSavedResourceIds] = useState<string[]>(() =>
-    typeof window !== 'undefined'
-      ? readJsonStorage<string[]>(STORAGE_KEY_SAVED_RESOURCES, ['res-intro-cs'])
-      : ['res-intro-cs']
+    hasDemoSession
+      ? readDemoJsonStorage<string[]>(STORAGE_KEY_SAVED_RESOURCES, DEFAULT_DEMO_SAVED_RESOURCES)
+      : []
   );
-
   const [learningProgress, setLearningProgress] = useState<LearningProgressMap>(() =>
-    typeof window !== 'undefined'
-      ? readJsonStorage<LearningProgressMap>(STORAGE_KEY_PROGRESS, {
-          'res-intro-cs': ['cs-1'],
-        })
-      : { 'res-intro-cs': ['cs-1'] }
+    hasDemoSession
+      ? readDemoJsonStorage<LearningProgressMap>(STORAGE_KEY_PROGRESS, DEFAULT_DEMO_PROGRESS)
+      : {}
   );
-
   const [notifications, setNotifications] = useState<StudentNotification[]>(() =>
-    typeof window !== 'undefined'
-      ? readJsonStorage<StudentNotification[]>(STORAGE_KEY_NOTIFS, DEMO_NOTIFICATIONS)
-      : DEMO_NOTIFICATIONS
+    hasDemoSession ? readDemoJsonStorage<StudentNotification[]>(STORAGE_KEY_NOTIFS, DEMO_NOTIFICATIONS) : []
+  );
+  const [applications, setApplications] = useState<ScholarshipApplication[]>(() =>
+    hasDemoSession ? readDemoJsonStorage<ScholarshipApplication[]>(STORAGE_KEY_APPS, []) : []
   );
 
-  const [adminStudents, setAdminStudents] = useState<StudentProfile[]>([DEFAULT_DEMO_PROFILE]);
-  const [adminStats, setAdminStats] = useState<AdminDashboardStats>({
-    totalStudents: 1,
-    totalScholarships: DEMO_SCHOLARSHIPS.length,
-    publishedScholarships: DEMO_SCHOLARSHIPS.length,
-    totalResources: DEMO_LEARNING_RESOURCES.length,
-    publishedResources: DEMO_LEARNING_RESOURCES.length,
-    totalAnnouncements: DEMO_ANNOUNCEMENTS.length,
-  });
+  const [adminStats, setAdminStats] = useState<AdminDashboardStats>(EMPTY_ADMIN_STATS);
+  const [adminStudents, setAdminStudents] = useState<StudentProfile[]>([]);
+  const [adminApplications, setAdminApplications] = useState<ScholarshipApplication[]>([]);
+
+  const isPasswordUser = hasPasswordIdentity(authUser);
+  const activeAuthenticatedUser = isSupabaseConfigured && !isPasswordRecovery ? authUser : null;
 
   const sessionState = resolveSessionState({
     authReady,
-    hasAuthenticatedUser: Boolean(supabaseUser),
-    hasDemoSession,
+    hasAuthenticatedUser: Boolean(activeAuthenticatedUser),
+    hasDemoSession: isDemoModeAllowed && hasDemoSession,
     isAutostart,
   });
 
+  const resetInMemoryWorkspace = useCallback(() => {
+    setProfile(EMPTY_AUTH_PROFILE);
+    setScholarships([]);
+    setLearningResources([]);
+    setAnnouncements([]);
+    setSavedScholarshipIds([]);
+    setSavedResourceIds([]);
+    setLearningProgress({});
+    setNotifications([]);
+    setApplications([]);
+    setAdminStats(EMPTY_ADMIN_STATS);
+    setAdminStudents([]);
+    setAdminApplications([]);
+    setActiveTab('home');
+    setOverlay({ type: 'none' });
+    setWorkspaceError(null);
+  }, []);
+
+  const hydrateFromSupabase = useCallback(
+    async (targetUser: User): Promise<void> => {
+      if (!isSupabaseConfigured || !supabase) return;
+      if (inFlightHydrationRef.current?.uid === targetUser.id) {
+        return inFlightHydrationRef.current.promise;
+      }
+
+      const task = (async () => {
+        setWorkspaceLoading(true);
+        setWorkspaceError(null);
+        try {
+          const [workspace, settings] = await Promise.all([
+            fetchSupabaseWorkspaceData(targetUser.id),
+            fetchAuthSettings(),
+          ]);
+
+          if (workspace.profile.accountStatus === 'suspended') {
+            await supabase.auth.signOut().catch(() => undefined);
+            clearAllUserLocalStorage();
+            clearSupabaseAuthStorage();
+            clearSignedUrlCaches();
+            resetInMemoryWorkspace();
+            setHasDemoSession(false);
+            setAuthUser(null);
+            setAuthError(
+              'Your account has been suspended by an administrator. Please contact EduReach support.'
+            );
+            setStage('auth');
+            return;
+          }
+
+          setAuthSettings(settings);
+          setProfile(workspace.profile);
+          setScholarships(workspace.scholarships);
+          setLearningResources(workspace.learningResources);
+          setAnnouncements(workspace.announcements);
+          setSavedScholarshipIds(workspace.savedScholarshipIds);
+          setSavedResourceIds(workspace.savedResourceIds);
+          setLearningProgress(workspace.learningProgress);
+          setNotifications(workspace.notifications);
+          setApplications(workspace.applications);
+          setHasDemoSession(false);
+          if (!isAdminRole(workspace.profile.role)) {
+            setActiveTab((prev) => (prev === 'admin' ? 'home' : prev));
+          }
+        } catch (err) {
+          setWorkspaceError(
+            err instanceof Error ? err.message : 'Unable to sync your EduReach workspace.'
+          );
+        } finally {
+          setWorkspaceLoading(false);
+          if (inFlightHydrationRef.current?.uid === targetUser.id) {
+            inFlightHydrationRef.current = null;
+          }
+        }
+      })();
+
+      inFlightHydrationRef.current = { uid: targetUser.id, promise: task };
+      return task;
+    },
+    [resetInMemoryWorkspace]
+  );
+
+  // Sync dark mode class on <html>
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(STORAGE_KEY_DARK, darkMode ? '1' : '0');
+    } catch {
+      // Ignore storage errors
     }
-    window.localStorage.setItem(STORAGE_KEY_DARK, String(darkMode));
   }, [darkMode]);
 
-  async function hydrateFromSupabase(user: SupabaseUser) {
-    setWorkspaceLoading(true);
-    setWorkspaceError(null);
-    try {
-      const { profile: loadedProfile, role } = await fetchUserProfileAndRole(user.id);
-      const resolvedProfile: StudentProfile = loadedProfile ?? {
-        uid: user.id,
-        fullName: String(user.user_metadata?.full_name || 'EduReach Student'),
-        email: user.email ?? '',
-        phoneNumber: String(user.user_metadata?.phone_number || ''),
-        institution: String(user.user_metadata?.institution || 'Partner University'),
-        department: String(user.user_metadata?.department || ''),
-        courseOfStudy: String(user.user_metadata?.course_of_study || 'General Studies'),
-        academicLevel: (user.user_metadata?.academic_level as AcademicLevel) || 'Undergraduate',
-        stateOfOrigin: String(user.user_metadata?.state_of_origin || ''),
-        photoUrl: String(user.user_metadata?.avatar_url || DEFAULT_AVATAR),
-        notificationsEnabled: true,
-        role,
-        isDemoUser: false,
-      };
-      setProfile(resolvedProfile);
+  // Load public registration flag when Supabase is configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let active = true;
+    fetchAuthSettings()
+      .then((settings) => {
+        if (active) setAuthSettings(settings);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
-      const workspace = await fetchStudentWorkspaceData(user.id, role === 'admin');
-      setScholarships(workspace.scholarships);
-      setLearningResources(workspace.learningResources);
-      setAnnouncements(workspace.announcements);
-      setSavedScholarshipIds(workspace.savedScholarshipIds);
-      setSavedResourceIds(workspace.savedResourceIds);
-      setLearningProgress(workspace.learningProgress);
-      setNotifications(workspace.notifications);
-    } catch (err) {
-      setWorkspaceError(
-        err instanceof Error ? err.message : 'Unable to sync your workspace from Supabase.'
-      );
-      throw err;
-    } finally {
-      setWorkspaceLoading(false);
-    }
-  }
-
+  // Initialize Supabase Auth session and subscribe to auth state transitions.
+  // Keep callback synchronous (no awaited Supabase queries inside) to avoid client lock contention.
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
       setAuthReady(true);
       return;
     }
 
-    let active = true;
+    let mounted = true;
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      const currentUser = data.session?.user ?? null;
-      if (currentUser) {
-        window.localStorage.removeItem(STORAGE_KEY_STAGE);
-        setHasDemoSession(false);
-        setSupabaseUser(currentUser);
-        try {
-          await hydrateFromSupabase(currentUser);
-        } catch (err) {
-          if (active) {
-            setAuthError(err instanceof Error ? err.message : 'Failed to restore Supabase session.');
-          }
-        } finally {
-          if (active) {
-            setAuthReady(true);
-            setStage('main');
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) {
+          setAuthUser(null);
+        } else {
+          setAuthUser(data.session?.user ?? null);
+          if (data.session?.user) {
+            setHasDemoSession(false);
           }
         }
-      } else {
         setAuthReady(true);
-      }
-    });
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setAuthUser(null);
+        setAuthReady(true);
+      });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (!active) return;
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
+        setAuthUser(session?.user ?? null);
+        setHasDemoSession(false);
         setStage('auth');
+        setAuthReady(true);
         return;
       }
 
-      const currentUser = session?.user ?? null;
-      if (currentUser) {
-        window.localStorage.removeItem(STORAGE_KEY_STAGE);
+      if (event === 'SIGNED_OUT') {
+        setIsPasswordRecovery(false);
+        setAuthUser(null);
         setHasDemoSession(false);
-        setSupabaseUser(currentUser);
-        setAuthError(null);
-        try {
-          await hydrateFromSupabase(currentUser);
-        } catch (err) {
-          if (active) {
-            setAuthError(err instanceof Error ? err.message : 'Failed to load user workspace.');
-          }
-        } finally {
-          if (active) {
-            setAuthReady(true);
-            setStage('main');
-          }
+        clearAllUserLocalStorage();
+        clearSupabaseAuthStorage();
+        clearSignedUrlCaches();
+        resetInMemoryWorkspace();
+        setStage('auth');
+        setAuthReady(true);
+        return;
+      }
+
+      if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        const nextUser = session?.user ?? null;
+        setAuthUser(nextUser);
+        if (nextUser) {
+          setHasDemoSession(false);
+          setAuthError(null);
         }
-      } else {
-        setSupabaseUser(null);
-        const persistedDemo =
-          isAutostart ||
-          (typeof window !== 'undefined' && Boolean(window.localStorage.getItem(STORAGE_KEY_STAGE)));
-        setHasDemoSession(persistedDemo);
-        setStage((prev) =>
-          resolveStageAfterAuthChange({
-            currentStage: prev,
-            hasAuthenticatedUser: false,
-            hasDemoSession: persistedDemo,
-            isAutostart,
-          })
-        );
         setAuthReady(true);
       }
     });
 
     return () => {
-      active = false;
-      listener.subscription.unsubscribe();
+      mounted = false;
+      subscription.subscription.unsubscribe();
     };
-  }, [isAutostart]);
+  }, [resetInMemoryWorkspace]);
 
-  const toggleDarkMode = () => setDarkMode((prev) => !prev);
-  const clearAuthError = () => setAuthError(null);
-  const clearWorkspaceError = () => setWorkspaceError(null);
+  // Hydrate workspace whenever an authenticated non-recovery Supabase user changes
+  useEffect(() => {
+    if (!isSupabaseConfigured || !activeAuthenticatedUser) return;
+    void hydrateFromSupabase(activeAuthenticatedUser);
+  }, [activeAuthenticatedUser, hydrateFromSupabase]);
 
-  const refreshSession = async () => {
-    if (supabaseUser) {
+  // Subscribe to realtime notifications for the signed-in user
+  useEffect(() => {
+    if (!isSupabaseConfigured || !activeAuthenticatedUser) return;
+    return subscribeUserNotifications(activeAuthenticatedUser.id, (incoming) => {
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev];
+      });
+    });
+  }, [activeAuthenticatedUser]);
+
+  // Keep top-level routing stage synchronized with auth state
+  useEffect(() => {
+    if (isPasswordRecovery) {
+      setStage('auth');
+      return;
+    }
+    if (!authReady) return;
+    setStage((prev) =>
+      resolveStageAfterAuthChange({
+        currentStage: prev,
+        hasAuthenticatedUser: Boolean(activeAuthenticatedUser),
+        hasDemoSession: isDemoModeAllowed && hasDemoSession,
+        isAutostart,
+      })
+    );
+  }, [authReady, activeAuthenticatedUser, hasDemoSession, isAutostart, isPasswordRecovery]);
+
+  // Persist autostart demo flag only in development
+  useEffect(() => {
+    if (isDemoModeAllowed && isAutostart && typeof window !== 'undefined') {
       try {
-        await hydrateFromSupabase(supabaseUser);
+        window.localStorage.setItem(STORAGE_KEY_STAGE, '1');
       } catch {
-        // workspaceError is set in hydrateFromSupabase
+        // Ignore
       }
     }
-  };
+  }, [isAutostart]);
+
+  const clearAuthError = () => setAuthError(null);
+  const clearWorkspaceError = () => setWorkspaceError(null);
+  const toggleDarkMode = () => setDarkMode((prev) => !prev);
+
+  const refreshSession = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return;
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      setAuthUser(null);
+      return;
+    }
+    setAuthUser(data.user);
+    await hydrateFromSupabase(data.user);
+  }, [hydrateFromSupabase]);
 
   const toggleSaveScholarship = async (scholarship: Scholarship) => {
     const exists = savedScholarshipIds.includes(scholarship.id);
+    const previous = savedScholarshipIds;
     const next = exists
-      ? savedScholarshipIds.filter((id) => id !== scholarship.id)
-      : [...savedScholarshipIds, scholarship.id];
+      ? previous.filter((id) => id !== scholarship.id)
+      : [scholarship.id, ...previous];
     setSavedScholarshipIds(next);
-    window.localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(next));
 
-    if (supabaseUser && isSupabaseConfigured) {
+    if (activeAuthenticatedUser) {
       try {
-        setWorkspaceError(null);
-        await toggleSupabaseSavedScholarship(supabaseUser.id, scholarship.id, exists);
+        await toggleSupabaseSavedScholarship(activeAuthenticatedUser.id, scholarship.id, !exists);
       } catch (err) {
-        setSavedScholarshipIds(savedScholarshipIds);
-        window.localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(savedScholarshipIds));
-        setWorkspaceError(err instanceof Error ? err.message : 'Unable to update saved scholarship.');
+        setSavedScholarshipIds(previous);
+        setWorkspaceError(err instanceof Error ? err.message : 'Unable to update saved scholarships.');
       }
+      return;
+    }
+
+    if (sessionState.isDemoSession) {
+      writeDemoJsonStorage(STORAGE_KEY_SAVED, next);
     }
   };
 
   const toggleSaveResource = async (resource: LearningResource) => {
-    const isSaved = savedResourceIds.includes(resource.id);
-    const nextSaved = isSaved
-      ? savedResourceIds.filter((id) => id !== resource.id)
-      : [...savedResourceIds, resource.id];
-    setSavedResourceIds(nextSaved);
-    window.localStorage.setItem(STORAGE_KEY_SAVED_RESOURCES, JSON.stringify(nextSaved));
+    const exists = savedResourceIds.includes(resource.id);
+    const previous = savedResourceIds;
+    const next = exists
+      ? previous.filter((id) => id !== resource.id)
+      : [resource.id, ...previous];
+    setSavedResourceIds(next);
 
-    if (supabaseUser && isSupabaseConfigured) {
+    if (activeAuthenticatedUser) {
       try {
-        setWorkspaceError(null);
-        await toggleSupabaseSavedResource(supabaseUser.id, resource.id, isSaved);
+        await toggleSupabaseSavedResource(activeAuthenticatedUser.id, resource.id, !exists);
       } catch (err) {
-        setSavedResourceIds(savedResourceIds);
-        window.localStorage.setItem(STORAGE_KEY_SAVED_RESOURCES, JSON.stringify(savedResourceIds));
-        setWorkspaceError(err instanceof Error ? err.message : 'Unable to update saved resource.');
+        setSavedResourceIds(previous);
+        setWorkspaceError(err instanceof Error ? err.message : 'Unable to update saved resources.');
       }
+      return;
+    }
+
+    if (sessionState.isDemoSession) {
+      writeDemoJsonStorage(STORAGE_KEY_SAVED_RESOURCES, next);
     }
   };
 
   const toggleLessonComplete = async (resource: LearningResource, lessonId: string) => {
-    const current = learningProgress[resource.id] ?? [];
-    const exists = current.includes(lessonId);
-    const updatedLessons = exists
-      ? current.filter((id) => id !== lessonId)
-      : [...current, lessonId];
-    const nextMap = { ...learningProgress, [resource.id]: updatedLessons };
+    const previous = learningProgress;
+    const existing = previous[resource.id] ?? [];
+    const nextCompleted = existing.includes(lessonId)
+      ? existing.filter((id) => id !== lessonId)
+      : [...existing, lessonId];
+    const nextMap: LearningProgressMap = {
+      ...previous,
+      [resource.id]: nextCompleted,
+    };
     setLearningProgress(nextMap);
-    window.localStorage.setItem(STORAGE_KEY_PROGRESS, JSON.stringify(nextMap));
 
-    if (supabaseUser && isSupabaseConfigured) {
+    if (activeAuthenticatedUser) {
+      const pct = calculateResourceProgress(nextCompleted, resource.lessons.length);
       try {
-        setWorkspaceError(null);
-        const pct = calculateResourceProgress(updatedLessons, resource.lessons.length);
-        await upsertSupabaseLearningProgress({
-          userId: supabaseUser.id,
-          resourceId: resource.id,
-          completedLessonIds: updatedLessons,
-          progressPercent: pct,
-          isSaved: savedResourceIds.includes(resource.id),
-        });
+        await upsertSupabaseLearningProgress(
+          activeAuthenticatedUser.id,
+          resource.id,
+          nextCompleted,
+          pct
+        );
       } catch (err) {
-        setWorkspaceError(err instanceof Error ? err.message : 'Unable to sync lesson progress.');
+        setLearningProgress(previous);
+        setWorkspaceError(err instanceof Error ? err.message : 'Unable to save lesson progress.');
       }
+      return;
+    }
+
+    if (sessionState.isDemoSession) {
+      writeDemoJsonStorage(STORAGE_KEY_PROGRESS, nextMap);
     }
   };
 
   const markNotificationRead = async (notificationId: string) => {
-    const next = notifications.map((n) =>
-      n.id === notificationId ? { ...n, read: true } : n
-    );
+    const previous = notifications;
+    const next = previous.map((n) => (n.id === notificationId ? { ...n, read: true } : n));
     setNotifications(next);
-    window.localStorage.setItem(STORAGE_KEY_NOTIFS, JSON.stringify(next));
 
-    if (supabaseUser && isSupabaseConfigured) {
+    if (activeAuthenticatedUser) {
       try {
-        await markSupabaseNotificationRead(supabaseUser.id, notificationId);
+        await markSupabaseNotificationsRead(activeAuthenticatedUser.id, notificationId);
       } catch (err) {
-        setWorkspaceError(err instanceof Error ? err.message : 'Unable to mark notification as read.');
+        setNotifications(previous);
+        setWorkspaceError(err instanceof Error ? err.message : 'Unable to mark notification read.');
       }
+      return;
+    }
+
+    if (sessionState.isDemoSession) {
+      writeDemoJsonStorage(STORAGE_KEY_NOTIFS, next);
     }
   };
 
   const markAllNotificationsRead = async () => {
-    const next = notifications.map((n) => ({ ...n, read: true }));
+    const previous = notifications;
+    const next = previous.map((n) => ({ ...n, read: true }));
     setNotifications(next);
-    window.localStorage.setItem(STORAGE_KEY_NOTIFS, JSON.stringify(next));
 
-    if (supabaseUser && isSupabaseConfigured) {
+    if (activeAuthenticatedUser) {
       try {
-        await markSupabaseNotificationRead(supabaseUser.id);
+        await markSupabaseNotificationsRead(activeAuthenticatedUser.id);
       } catch (err) {
+        setNotifications(previous);
         setWorkspaceError(err instanceof Error ? err.message : 'Unable to update notifications.');
       }
+      return;
     }
+
+    if (sessionState.isDemoSession) {
+      writeDemoJsonStorage(STORAGE_KEY_NOTIFS, next);
+    }
+  };
+
+  const submitScholarshipApplication = async (input: {
+    scholarship: Scholarship;
+    statement: string;
+    documentFile?: File | null;
+  }): Promise<ScholarshipApplication> => {
+    if (activeAuthenticatedUser) {
+      const created = await submitSupabaseApplication({
+        userId: activeAuthenticatedUser.id,
+        scholarship: input.scholarship,
+        statement: input.statement,
+        documentFile: input.documentFile,
+      });
+      setApplications((prev) => [created, ...prev.filter((a) => a.applicationId !== created.applicationId)]);
+      return created;
+    }
+
+    if (!sessionState.isDemoSession) {
+      throw new Error('Please sign in to submit a scholarship application.');
+    }
+
+    if (applications.some((a) => a.scholarshipId === input.scholarship.id)) {
+      throw new Error('You have already submitted an application for this scholarship.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const demoApp: ScholarshipApplication = {
+      applicationId: `demo-app-${Date.now()}`,
+      userId: profile.uid,
+      scholarshipId: input.scholarship.id,
+      scholarshipTitle: input.scholarship.title,
+      applicantName: profile.fullName,
+      applicantEmail: profile.email,
+      applicationStatus: 'submitted',
+      statement: input.statement.trim(),
+      submittedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    const next = [demoApp, ...applications];
+    setApplications(next);
+    writeDemoJsonStorage(STORAGE_KEY_APPS, next);
+    return demoApp;
   };
 
   const updateStudentProfile = async (updates: {
     fullName: string;
     phoneNumber?: string;
+    gender?: string;
     institution: string;
     department: string;
+    faculty?: string;
     courseOfStudy: string;
-    academicLevel: AcademicLevel;
+    academicLevel: StudentLevel;
     stateOfOrigin: string;
     notificationsEnabled?: boolean;
   }) => {
-    const updated: StudentProfile = {
-      ...profile,
-      fullName: truncateForBlueprint(updates.fullName, 100),
-      phoneNumber:
-        updates.phoneNumber !== undefined
-          ? truncateForBlueprint(updates.phoneNumber, 30)
-          : profile.phoneNumber ?? '',
-      institution: truncateForBlueprint(updates.institution, 140),
-      department: truncateForBlueprint(updates.department, 120),
-      courseOfStudy: truncateForBlueprint(updates.courseOfStudy, 120),
-      academicLevel: updates.academicLevel,
-      stateOfOrigin: truncateForBlueprint(updates.stateOfOrigin, 80),
-      notificationsEnabled:
-        updates.notificationsEnabled !== undefined
-          ? updates.notificationsEnabled
-          : profile.notificationsEnabled,
-      updatedAt: new Date().toISOString(),
-    };
-    setProfile(updated);
-    window.localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(updated));
-
-    if (supabaseUser && isSupabaseConfigured) {
-      await updateSupabaseProfile(supabaseUser.id, updated);
-    }
-  };
-
-  const uploadProfileAvatar = async (file: File) => {
-    if (supabaseUser && isSupabaseConfigured) {
-      const publicUrl = await uploadSupabaseAvatar(supabaseUser.id, file);
-      const updated = { ...profile, photoUrl: publicUrl };
-      setProfile(updated);
-      window.localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(updated));
+    if (activeAuthenticatedUser) {
+      await updateSupabaseProfile(activeAuthenticatedUser.id, updates);
+      setProfile((prev) => ({
+        ...prev,
+        fullName: updates.fullName.trim(),
+        phoneNumber: (updates.phoneNumber ?? '').trim(),
+        gender: (updates.gender ?? '').trim(),
+        institution: updates.institution.trim(),
+        department: updates.department.trim(),
+        faculty: (updates.faculty ?? '').trim(),
+        courseOfStudy: updates.courseOfStudy.trim(),
+        academicLevel: updates.academicLevel,
+        stateOfOrigin: updates.stateOfOrigin.trim(),
+        notificationsEnabled:
+          typeof updates.notificationsEnabled === 'boolean'
+            ? updates.notificationsEnabled
+            : prev.notificationsEnabled,
+      }));
       return;
     }
 
-    // Local preview fallback using FileReader data URL when Supabase env vars are not yet set
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result ?? DEFAULT_AVATAR));
-      reader.onerror = () => reject(new Error('Could not read selected image.'));
-      reader.readAsDataURL(file);
-    });
-    const updated = { ...profile, photoUrl: dataUrl };
-    setProfile(updated);
-    window.localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(updated));
+    if (!sessionState.isDemoSession) {
+      throw new Error('Please sign in to update your profile.');
+    }
+
+    const nextProfile: StudentProfile = {
+      ...profile,
+      fullName: updates.fullName.trim(),
+      phoneNumber: (updates.phoneNumber ?? '').trim(),
+      gender: (updates.gender ?? '').trim(),
+      institution: updates.institution.trim(),
+      department: updates.department.trim(),
+      faculty: (updates.faculty ?? '').trim(),
+      courseOfStudy: updates.courseOfStudy.trim(),
+      academicLevel: updates.academicLevel,
+      stateOfOrigin: updates.stateOfOrigin.trim(),
+      notificationsEnabled:
+        typeof updates.notificationsEnabled === 'boolean'
+          ? updates.notificationsEnabled
+          : profile.notificationsEnabled,
+      role: 'student',
+      accountStatus: 'active',
+      isDemoUser: true,
+    };
+    setProfile(nextProfile);
+    writeDemoJsonStorage(STORAGE_KEY_PROFILE, nextProfile);
   };
 
-  const loginWithEmail = async (email: string, password: string) => {
-    if (!isSupabaseConfigured || !supabase) {
-      throw new Error(
-        'Supabase URL and anon key are not configured yet in this environment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY or use Demo Student Workspace below.'
-      );
+  const uploadProfileAvatar = async (file: File) => {
+    const errMsg = validateUploadFile(file, 'avatars');
+    if (errMsg) {
+      throw new Error(errMsg);
     }
-    setAuthError(null);
-    window.localStorage.removeItem(STORAGE_KEY_STAGE);
-    setHasDemoSession(false);
 
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
+    if (activeAuthenticatedUser) {
+      const uploaded = await uploadSupabaseAvatar(activeAuthenticatedUser.id, file);
+      setProfile((prev) => ({ ...prev, photoUrl: uploaded.resolvedUrl }));
+      return;
+    }
+
+    if (!sessionState.isDemoSession) {
+      throw new Error('Please sign in to upload a profile photo.');
+    }
+
+    throw new Error('Profile photo uploads require a connected Supabase account.');
+  };
+
+  const loginWithEmail = async (email: string, password: string, rememberSession = true) => {
+    const client = requireSupabase();
+    setAuthError(null);
+    setRememberSession(rememberSession);
+    const trimmedEmail = email.trim().toLowerCase();
+    pendingEmailRef.current = trimmedEmail;
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email: trimmedEmail,
       password,
     });
-    if (error) throw error;
+    if (error) {
+      throw new Error(error.message);
+    }
     if (data.user) {
-      setSupabaseUser(data.user);
+      setIsPasswordRecovery(false);
+      setHasDemoSession(false);
+      setAuthUser(data.user);
       await hydrateFromSupabase(data.user);
-      setAuthReady(true);
-      setStage('main');
+    }
+  };
+
+  const loginWithGoogle = async (rememberSession = true) => {
+    const client = requireSupabase();
+    setAuthError(null);
+    setRememberSession(rememberSession);
+    const { error } = await client.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/`,
+      },
+    });
+    if (error) {
+      throw new Error(error.message);
     }
   };
 
@@ -590,299 +951,312 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     fullName: string;
     email: string;
     phoneNumber?: string;
+    gender?: string;
     institution: string;
     department: string;
-    courseOfStudy: string;
-    academicLevel: AcademicLevel;
+    faculty?: string;
+    courseOfStudy?: string;
+    academicLevel: StudentLevel;
     stateOfOrigin: string;
     password: string;
   }): Promise<{ requiresEmailVerification: boolean }> => {
-    if (!isSupabaseConfigured || !supabase) {
-      throw new Error(
-        'Supabase URL and anon key are not configured yet in this environment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY or use Demo Student Workspace below.'
-      );
-    }
+    const client = requireSupabase();
     setAuthError(null);
-    window.localStorage.removeItem(STORAGE_KEY_STAGE);
-    setHasDemoSession(false);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: input.email.trim(),
+    const settings = await fetchAuthSettings();
+    setAuthSettings(settings);
+    if (!settings.registrationsOpen) {
+      throw new Error('REGISTRATIONS_CLOSED: New student registrations are currently closed.');
+    }
+
+    const trimmedEmail = input.email.trim().toLowerCase();
+    pendingEmailRef.current = trimmedEmail;
+    setRememberSession(true);
+
+    // Role is intentionally omitted; the database trigger always assigns 'student'.
+    const { data, error } = await client.auth.signUp({
+      email: trimmedEmail,
       password: input.password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: `${window.location.origin}/`,
         data: {
-          full_name: truncateForBlueprint(input.fullName, 100),
-          phone_number: truncateForBlueprint(input.phoneNumber ?? '', 30),
-          institution: truncateForBlueprint(input.institution, 140),
-          department: truncateForBlueprint(input.department, 120),
-          course_of_study: truncateForBlueprint(input.courseOfStudy, 120),
+          full_name: input.fullName.trim(),
+          phone_number: (input.phoneNumber ?? '').trim(),
+          gender: (input.gender ?? '').trim(),
+          institution: input.institution.trim(),
+          faculty: (input.faculty ?? '').trim(),
+          department: input.department.trim(),
+          course_of_study: (input.courseOfStudy ?? input.department).trim() || 'General Studies',
           academic_level: input.academicLevel,
-          state_of_origin: truncateForBlueprint(input.stateOfOrigin, 80),
+          state_of_origin: input.stateOfOrigin.trim(),
         },
       },
     });
-    if (error) throw error;
 
-    if (!data.session || !data.user) {
-      return { requiresEmailVerification: true };
+    if (error) {
+      throw new Error(error.message);
     }
 
-    setSupabaseUser(data.user);
-    await hydrateFromSupabase(data.user);
-    setAuthReady(true);
-    setStage('main');
-    return { requiresEmailVerification: false };
+    if (data.session && data.user) {
+      setIsPasswordRecovery(false);
+      setHasDemoSession(false);
+      setAuthUser(data.user);
+      await hydrateFromSupabase(data.user);
+      return { requiresEmailVerification: false };
+    }
+
+    return { requiresEmailVerification: true };
   };
 
-  const resendVerificationEmail = async (email: string) => {
-    if (!isSupabaseConfigured || !supabase) {
-      throw new Error('Configure Supabase URL and anon key to resend verification emails.');
+  const resendVerificationEmail = async (email?: string) => {
+    const client = requireSupabase();
+    const target = (email ?? pendingEmailRef.current ?? authUser?.email ?? '').trim().toLowerCase();
+    if (!target) {
+      throw new Error('Enter your email address to resend the verification link.');
     }
-    const { error } = await supabase.auth.resend({
+    const { error } = await client.auth.resend({
       type: 'signup',
-      email: email.trim(),
+      email: target,
+      options: {
+        emailRedirectTo: `${window.location.origin}/`,
+      },
     });
-    if (error) throw error;
+    if (error) {
+      throw new Error(error.message);
+    }
+  };
+
+  const checkEmailVerification = async (): Promise<boolean> => {
+    const client = requireSupabase();
+    const { data, error } = await client.auth.getSession();
+    if (error || !data.session?.user) {
+      return false;
+    }
+    const confirmed = Boolean(data.session.user.email_confirmed_at);
+    if (confirmed) {
+      setAuthUser(data.session.user);
+      await hydrateFromSupabase(data.session.user);
+    }
+    return confirmed;
   };
 
   const resetPassword = async (email: string) => {
-    if (!isSupabaseConfigured || !supabase) {
-      throw new Error('Configure Supabase URL and anon key to send password reset emails.');
-    }
-    setAuthError(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: window.location.origin,
+    const client = requireSupabase();
+    const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/`,
     });
-    if (error) throw error;
+    if (error) {
+      throw new Error(error.message);
+    }
   };
 
   const updatePassword = async (newPassword: string) => {
-    if (!isSupabaseConfigured || !supabase) {
-      throw new Error('Configure Supabase URL and anon key to update passwords.');
+    const client = requireSupabase();
+    const { data, error } = await client.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw new Error(error.message);
     }
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) throw error;
     setIsPasswordRecovery(false);
-    setStage('main');
-  };
-
-  const deleteStudentAccount = async () => {
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeDeleteAccount();
+    if (typeof window !== 'undefined' && (window.location.hash || window.location.search)) {
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
-    await logout();
+    if (data.user) {
+      setAuthUser(data.user);
+      await hydrateFromSupabase(data.user);
+      setStage('main');
+    } else {
+      setStage('auth');
+    }
   };
 
-  const enterDemoMode = (role: UserRole = 'student') => {
-    // Only allow previewing the admin workspace when running offline preview without Supabase
-    const effectiveRole: UserRole = !isSupabaseConfigured && role === 'admin' ? 'admin' : 'student';
-    setAuthError(null);
-    window.localStorage.setItem(STORAGE_KEY_STAGE, effectiveRole);
-    setHasDemoSession(true);
-    setProfile((prev) => ({
-      ...(prev.isDemoUser === false ? DEFAULT_DEMO_PROFILE : prev),
-      role: effectiveRole,
-      isDemoUser: true,
-    }));
-    setStage('main');
-    setActiveTab(effectiveRole === 'admin' ? 'admin' : 'home');
-    setOverlay({ type: 'none' });
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    if (!activeAuthenticatedUser?.email) {
+      throw new Error('Sign in with an email and password account to change your password.');
+    }
+    const client = requireSupabase();
+    const { error: verifyError } = await client.auth.signInWithPassword({
+      email: activeAuthenticatedUser.email,
+      password: currentPassword,
+    });
+    if (verifyError) {
+      throw new Error('Current password is incorrect.');
+    }
+    const { error: updateError } = await client.auth.updateUser({ password: newPassword });
+    if (updateError) {
+      throw new Error(updateError.message);
+    }
   };
 
   const logout = async () => {
-    window.localStorage.removeItem(STORAGE_KEY_STAGE);
-    window.localStorage.removeItem(STORAGE_KEY_PROFILE);
-    window.localStorage.removeItem(STORAGE_KEY_SAVED);
-    window.localStorage.removeItem(STORAGE_KEY_SAVED_RESOURCES);
-    window.localStorage.removeItem(STORAGE_KEY_PROGRESS);
-    setHasDemoSession(false);
     setAuthError(null);
     setIsPasswordRecovery(false);
-    if (supabase && supabaseUser) {
-      await supabase.auth.signOut();
+    setHasDemoSession(false);
+    if (supabase && authUser) {
+      await supabase.auth.signOut().catch(() => undefined);
     }
-    setSupabaseUser(null);
-    setProfile(DEFAULT_DEMO_PROFILE);
-    setScholarships(DEMO_SCHOLARSHIPS);
-    setLearningResources(DEMO_LEARNING_RESOURCES);
-    setAnnouncements(DEMO_ANNOUNCEMENTS);
-    setSavedScholarshipIds(['sch-aa-yari-zamfara']);
-    setSavedResourceIds(['res-intro-cs']);
-    setLearningProgress({ 'res-intro-cs': ['cs-1'] });
-    setOverlay({ type: 'none' });
-    setActiveTab('home');
+    setAuthUser(null);
+    clearAllUserLocalStorage();
+    clearSupabaseAuthStorage();
+    clearSignedUrlCaches();
+    resetInMemoryWorkspace();
     setStage('auth');
   };
 
-  // Admin Dashboard operations (server-verified Edge Function when Supabase is active)
-  const loadAdminDashboard = async () => {
-    if (profile.role !== 'admin') return;
-    if (supabaseUser && isSupabaseConfigured) {
-      const { stats, students } = await fetchSupabaseAdminOverview();
-      setAdminStats(stats);
-      setAdminStudents(students);
-      return;
+  const deleteStudentAccount = async () => {
+    if (!activeAuthenticatedUser) {
+      throw new Error('Account deletion is only available for signed-in Supabase accounts.');
     }
-    setAdminStats({
-      totalStudents: adminStudents.length,
-      totalScholarships: scholarships.length,
-      publishedScholarships: scholarships.filter((s) => s.publicationStatus !== 'draft').length,
-      totalResources: learningResources.length,
-      publishedResources: learningResources.filter((r) => r.publicationStatus !== 'draft').length,
-      totalAnnouncements: announcements.length,
-    });
+    await deleteSupabaseAccount();
+    await supabase?.auth.signOut().catch(() => undefined);
+    setIsPasswordRecovery(false);
+    setHasDemoSession(false);
+    setAuthUser(null);
+    clearAllUserLocalStorage();
+    clearSupabaseAuthStorage();
+    clearSignedUrlCaches();
+    resetInMemoryWorkspace();
+    setStage('auth');
   };
 
-  const adminUpsertScholarship = async (input: Omit<Scholarship, 'initials'>) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('upsert_scholarship', {
-        scholarship: {
-          ...(input.id ? { id: input.id } : {}),
-          title: input.title,
-          sponsor: input.provider,
-          description: input.summary,
-          eligibility_requirements: input.eligibility,
-          eligibility_level: input.academicLevel,
-          category: input.category,
-          funding_type: input.fundingType,
-          amount: input.amount,
-          location: input.country,
-          opening_date: input.openingDate ?? new Date().toISOString().slice(0, 10),
-          application_deadline: input.deadline,
-          application_url: input.officialUrl,
-          image_url: input.imageUrl ?? '',
-          publication_status: input.publicationStatus ?? 'published',
-          featured: input.featured,
-        },
-      });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
+  const enterDemoMode = (_requestedRole?: UserRole) => {
+    // Strictly available only in local development; never grants admin privileges.
+    if (!isDemoModeAllowed) return;
+    const safeProfile = sanitizeCachedDemoProfile(
+      readDemoJsonStorage<unknown>(STORAGE_KEY_PROFILE, null),
+      DEFAULT_DEMO_PROFILE
+    );
+    setHasDemoSession(true);
+    setProfile(safeProfile);
+    setScholarships(DEMO_SCHOLARSHIPS);
+    setLearningResources(DEMO_LEARNING_RESOURCES);
+    setAnnouncements(DEMO_ANNOUNCEMENTS);
+    setSavedScholarshipIds(
+      readDemoJsonStorage<string[]>(STORAGE_KEY_SAVED, DEFAULT_DEMO_SAVED_SCHOLARSHIPS)
+    );
+    setSavedResourceIds(
+      readDemoJsonStorage<string[]>(STORAGE_KEY_SAVED_RESOURCES, DEFAULT_DEMO_SAVED_RESOURCES)
+    );
+    setLearningProgress(
+      readDemoJsonStorage<LearningProgressMap>(STORAGE_KEY_PROGRESS, DEFAULT_DEMO_PROGRESS)
+    );
+    setNotifications(
+      readDemoJsonStorage<StudentNotification[]>(STORAGE_KEY_NOTIFS, DEMO_NOTIFICATIONS)
+    );
+    setApplications(readDemoJsonStorage<ScholarshipApplication[]>(STORAGE_KEY_APPS, []));
+    setActiveTab('home');
+    setOverlay({ type: 'none' });
+    setStage('main');
+    try {
+      window.localStorage.setItem(STORAGE_KEY_STAGE, '1');
+    } catch {
+      // Ignore
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // Administrator actions (server-authorized via admin-actions Edge Function)
+  // -------------------------------------------------------------------------
+
+  const requireAdminSession = (): User => {
+    if (!activeAuthenticatedUser || !isSupabaseConfigured || !isAdminRole(profile.role)) {
+      throw new Error('Administrator permission required.');
+    }
+    return activeAuthenticatedUser;
+  };
+
+  const loadAdminDashboard = useCallback(async () => {
+    if (!activeAuthenticatedUser || !isSupabaseConfigured || !isAdminRole(profile.role)) {
       return;
     }
+    const overview = await fetchSupabaseAdminOverview();
+    setAdminStats(overview.stats);
+    setAdminStudents(overview.students);
+    setAdminApplications(overview.applications);
+    setAuthSettings((prev) => ({ ...prev, registrationsOpen: overview.registrationsOpen }));
+  }, [activeAuthenticatedUser, profile.role]);
 
-    const nextItem: Scholarship = {
-      ...input,
-      id: input.id || `sch-${Date.now()}`,
-      initials: deriveInitials(input.title),
-      publicationStatus: input.publicationStatus ?? 'published',
-    };
-    setScholarships((prev) => {
-      const exists = prev.some((s) => s.id === nextItem.id);
-      return exists ? prev.map((s) => (s.id === nextItem.id ? nextItem : s)) : [nextItem, ...prev];
-    });
+  const adminSetRegistrationsOpen = async (open: boolean) => {
+    requireAdminSession();
+    if (!isSuperAdminRole(profile.role)) {
+      throw new Error('Only a Super Admin can change registration access.');
+    }
+    await adminSetSupabaseRegistrationsOpen(open);
+    setAuthSettings((prev) => ({ ...prev, registrationsOpen: open }));
+  };
+
+  const adminToggleStudentStatus = async (student: StudentProfile, status: AccountStatus) => {
+    requireAdminSession();
+    if (!canToggleAccountStatus(profile, student)) {
+      throw new Error('You do not have permission to change this account status.');
+    }
+    await adminUpdateSupabaseUserStatus(student.uid, status);
+    await loadAdminDashboard();
+  };
+
+  const adminSetStudentRole = async (student: StudentProfile, nextRole: 'student' | 'admin') => {
+    requireAdminSession();
+    if (!canAssignAdminRole(profile, student)) {
+      throw new Error('Only a Super Admin can change user roles.');
+    }
+    await adminSetSupabaseUserRole(student.uid, nextRole);
+    await loadAdminDashboard();
+  };
+
+  const adminUpsertScholarship = async (
+    input: Omit<Scholarship, 'initials'>,
+    bannerFile?: File | null
+  ) => {
+    const currentUser = requireAdminSession();
+    await adminUpsertSupabaseScholarship(input, bannerFile);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminToggleScholarshipStatus = async (id: string, status: PublicationStatus) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('toggle_scholarship_status', { id, publication_status: status });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    setScholarships((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, publicationStatus: status } : s))
-    );
+    const currentUser = requireAdminSession();
+    await adminToggleSupabaseScholarshipStatus(id, status);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminDeleteScholarship = async (id: string) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('delete_scholarship', { id });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    setScholarships((prev) => prev.filter((s) => s.id !== id));
+    const currentUser = requireAdminSession();
+    await adminDeleteSupabaseScholarship(id);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
-  const adminUpsertResource = async (resource: LearningResource) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('upsert_learning_resource', {
-        resource: {
-          ...(resource.id ? { id: resource.id } : {}),
-          title: resource.title,
-          description: resource.description,
-          category: resource.category,
-          instructor: resource.instructor,
-          thumbnail_url: resource.thumbnailUrl ?? '',
-          resource_url: resource.resourceUrl ?? '',
-          resource_type: resource.format,
-          level_label: resource.levelLabel,
-          duration: resource.duration,
-          lessons: resource.lessons,
-          publication_status: resource.publicationStatus ?? 'published',
-        },
-      });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    const nextRes: LearningResource = {
-      ...resource,
-      id: resource.id || `res-${Date.now()}`,
-      publicationStatus: resource.publicationStatus ?? 'published',
-    };
-    setLearningResources((prev) => {
-      const exists = prev.some((r) => r.id === nextRes.id);
-      return exists ? prev.map((r) => (r.id === nextRes.id ? nextRes : r)) : [nextRes, ...prev];
-    });
+  const adminUpsertResource = async (resource: LearningResource, materialFile?: File | null) => {
+    const currentUser = requireAdminSession();
+    await adminUpsertSupabaseResource(resource, materialFile);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminDeleteResource = async (id: string) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('delete_learning_resource', { id });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    setLearningResources((prev) => prev.filter((r) => r.id !== id));
+    const currentUser = requireAdminSession();
+    await adminDeleteSupabaseResource(id);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminCreateAnnouncement = async (input: {
     title: string;
     summary: string;
     actionTab: 'home' | 'scholarships' | 'learning';
+    imageUrl?: string;
   }) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('create_announcement', {
-        announcement: {
-          title: input.title,
-          summary: input.summary,
-          target_tab: input.actionTab,
-        },
-      });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    setAnnouncements((prev) => [
-      {
-        id: `ann-${Date.now()}`,
-        title: input.title,
-        summary: input.summary,
-        publishedAt: 'Just now',
-        actionTab: input.actionTab,
-        publicationStatus: 'published',
-      },
-      ...prev,
-    ]);
+    const currentUser = requireAdminSession();
+    await adminCreateSupabaseAnnouncement(input);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminDeleteAnnouncement = async (id: string) => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      await invokeAdminAction('delete_announcement', { id });
-      await hydrateFromSupabase(supabaseUser);
-      await loadAdminDashboard();
-      return;
-    }
-    setAnnouncements((prev) => prev.filter((a) => a.id !== id));
+    const currentUser = requireAdminSession();
+    await adminDeleteSupabaseAnnouncement(id);
+    await hydrateFromSupabase(currentUser);
+    await loadAdminDashboard();
   };
 
   const adminBroadcastNotification = async (input: {
@@ -890,24 +1264,19 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     message: string;
     category: StudentNotification['category'];
   }): Promise<number> => {
-    if (profile.role !== 'admin') throw new Error('Administrator permission required');
-    if (supabaseUser && isSupabaseConfigured) {
-      const res = await invokeAdminAction<{ sentCount: number }>('broadcast_notification', input);
-      await hydrateFromSupabase(supabaseUser);
-      return res.sentCount ?? 0;
-    }
-    const newNotif: StudentNotification = {
-      id: `notif-${Date.now()}`,
-      title: input.title,
-      message: input.message,
-      category: input.category,
-      read: false,
-      timeLabel: 'Just now',
-    };
-    const next = [newNotif, ...notifications];
-    setNotifications(next);
-    window.localStorage.setItem(STORAGE_KEY_NOTIFS, JSON.stringify(next));
-    return 1;
+    const currentUser = requireAdminSession();
+    const sentCount = await adminBroadcastSupabaseNotification(input);
+    await hydrateFromSupabase(currentUser);
+    return sentCount;
+  };
+
+  const adminUpdateApplicationStatus = async (
+    application: ScholarshipApplication,
+    status: ApplicationStatus
+  ) => {
+    requireAdminSession();
+    await adminUpdateSupabaseApplicationStatus(application.applicationId, status);
+    await loadAdminDashboard();
   };
 
   return (
@@ -925,14 +1294,18 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         isAuthenticated: sessionState.isAuthenticated,
         isDemoSession: sessionState.isDemoSession,
         isSupabaseBackend: isSupabaseConfigured,
+        isDemoModeAllowed,
+        supabaseConfigError,
         isPasswordRecovery,
+        isPasswordUser,
+        authSettings,
         authError,
         clearAuthError,
         workspaceLoading,
         workspaceError,
         clearWorkspaceError,
         refreshSession,
-        user: supabaseUser,
+        user: activeAuthenticatedUser,
         profile,
         scholarships,
         learningResources,
@@ -941,6 +1314,7 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         savedResourceIds,
         learningProgress,
         notifications,
+        applications,
         darkMode,
         globalSearchQuery,
         setGlobalSearchQuery,
@@ -952,19 +1326,27 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         toggleLessonComplete,
         markNotificationRead,
         markAllNotificationsRead,
+        submitScholarshipApplication,
         updateStudentProfile,
         uploadProfileAvatar,
         loginWithEmail,
+        loginWithGoogle,
         registerWithEmail,
         resendVerificationEmail,
+        checkEmailVerification,
         resetPassword,
         updatePassword,
+        changePassword,
         deleteStudentAccount,
         enterDemoMode,
         logout,
         adminStats,
         adminStudents,
+        adminApplications,
         loadAdminDashboard,
+        adminSetRegistrationsOpen,
+        adminToggleStudentStatus,
+        adminSetStudentRole,
         adminUpsertScholarship,
         adminToggleScholarshipStatus,
         adminDeleteScholarship,
@@ -973,6 +1355,7 @@ export const EduReachProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         adminCreateAnnouncement,
         adminDeleteAnnouncement,
         adminBroadcastNotification,
+        adminUpdateApplicationStatus,
       }}
     >
       {children}

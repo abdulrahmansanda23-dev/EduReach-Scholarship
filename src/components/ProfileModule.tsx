@@ -10,6 +10,7 @@ import {
   GraduationCap,
   HelpCircle,
   Info,
+  Landmark,
   Layers,
   LogOut,
   Mail,
@@ -17,14 +18,21 @@ import {
   Phone,
   Settings,
   ShieldCheck,
+  User as UserIcon,
 } from 'lucide-react';
 import { useEduReach } from '../context/EduReachContext';
-import { calculateOverallProgress } from '../utils/edureachLogic';
+import {
+  calculateOverallProgress,
+  formatRoleLabel,
+  formatStudentLevel,
+  isAdminRole,
+} from '../utils/edureachLogic';
 
 export const ProfileModule: React.FC = () => {
   const {
     profile,
     savedScholarshipIds,
+    applications,
     learningResources,
     learningProgress,
     setActiveTab,
@@ -73,7 +81,7 @@ export const ProfileModule: React.FC = () => {
         </h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          {profile.role === 'admin' && (
+          {isAdminRole(profile.role) && (
             <button
               type="button"
               onClick={() => setActiveTab('admin')}
@@ -102,7 +110,7 @@ export const ProfileModule: React.FC = () => {
         </div>
       </div>
 
-      {/* Centered Identity Card matching Figma Screen 11 */}
+      {/* Centered Identity Card */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 flex flex-col items-center text-center">
         <div className="relative mb-4">
           <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#3D52D5]/25 bg-slate-100">
@@ -134,9 +142,20 @@ export const ProfileModule: React.FC = () => {
         <h2 className="text-xl font-bold text-[#142B52] dark:text-white">
           {profile.fullName}
         </h2>
-        <p className="text-xs font-medium text-[#7B8794] dark:text-slate-400 mt-1">
-          {profile.role === 'admin' ? 'Administrator' : 'Student'} · {profile.academicLevel}
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-1.5">
+          <p className="text-xs font-medium text-[#7B8794] dark:text-slate-400">
+            {formatRoleLabel(profile.role)} · {formatStudentLevel(profile.academicLevel)}
+          </p>
+          <span
+            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+              profile.accountStatus === 'suspended'
+                ? 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+            }`}
+          >
+            {profile.accountStatus === 'suspended' ? 'Suspended' : 'Active'}
+          </span>
+        </div>
         <p className="text-xs text-[#7B8794] dark:text-slate-400 flex items-center gap-1.5 mt-1.5">
           <Mail className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
           <span>{profile.email}</span>
@@ -147,12 +166,18 @@ export const ProfileModule: React.FC = () => {
             <span>{profile.phoneNumber}</span>
           </p>
         )}
+        {profile.gender && (
+          <p className="text-xs text-[#7B8794] dark:text-slate-400 flex items-center gap-1.5 mt-1">
+            <UserIcon className="w-3.5 h-3.5 text-[#3D52D5]" aria-hidden="true" />
+            <span>{profile.gender}</span>
+          </p>
+        )}
         {avatarMsg && <p className="mt-2 text-xs text-emerald-600">{avatarMsg}</p>}
         {avatarErr && <p className="mt-2 text-xs text-red-600">{avatarErr}</p>}
       </section>
 
       {/* Academic Information Grid */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#7B8794] dark:text-slate-400 mb-1.5">
             <Building2 className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />
@@ -160,6 +185,16 @@ export const ProfileModule: React.FC = () => {
           </div>
           <p className="text-sm font-semibold text-[#142B52] dark:text-white">
             {profile.institution || 'Not set'}
+          </p>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#7B8794] dark:text-slate-400 mb-1.5">
+            <Landmark className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />
+            <span>Faculty</span>
+          </div>
+          <p className="text-sm font-semibold text-[#142B52] dark:text-white">
+            {profile.faculty || 'Not set'}
           </p>
         </div>
 
@@ -186,10 +221,10 @@ export const ProfileModule: React.FC = () => {
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#7B8794] dark:text-slate-400 mb-1.5">
             <GraduationCap className="w-4 h-4 text-[#3D52D5]" aria-hidden="true" />
-            <span>Academic Level</span>
+            <span>Current Level</span>
           </div>
           <p className="text-sm font-semibold text-[#142B52] dark:text-white">
-            {profile.academicLevel}
+            {formatStudentLevel(profile.academicLevel)}
           </p>
         </div>
 
@@ -204,7 +239,7 @@ export const ProfileModule: React.FC = () => {
         </div>
       </section>
 
-      {/* Figma Profile Menu List */}
+      {/* Profile Menu List */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
         <button
           type="button"
@@ -218,7 +253,7 @@ export const ProfileModule: React.FC = () => {
                 My Applications
               </span>
               <span className="block text-xs text-[#7B8794] dark:text-slate-400 tabular-nums">
-                {savedScholarshipIds.length} saved scholarships
+                {savedScholarshipIds.length} saved · {applications.length} applied
               </span>
             </span>
           </span>
@@ -240,7 +275,8 @@ export const ProfileModule: React.FC = () => {
                 My Resources
               </span>
               <span className="block text-xs text-[#7B8794] dark:text-slate-400 tabular-nums">
-                {overall.completedLessons} lessons completed
+                {overall.completedLessons}{' '}
+                {overall.completedLessons === 1 ? 'lesson' : 'lessons'} completed
               </span>
             </span>
           </span>

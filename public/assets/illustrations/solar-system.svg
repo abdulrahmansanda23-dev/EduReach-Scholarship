@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" role="img" aria-label="The Solar System">
+  <rect width="800" height="500" rx="20" fill="#0B132B"/>
+  <rect x="0" y="0" width="800" height="64" fill="#142B52"/>
+  <text x="32" y="34" font-family="Inter,system-ui,sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">The Solar System — Eight Planets</text>
+  <text x="32" y="52" font-family="Inter,system-ui,sans-serif" font-size="12" fill="#BFD7FF">Inner rocky planets, Asteroid Belt, and outer gas &amp; ice giants orbiting the Sun</text>
+  <!-- Stars -->
+  <circle cx="90" cy="110" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="220" cy="90" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="410" cy="120" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="680" cy="105" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="740" cy="220" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="60" cy="410" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="510" cy="430" r="1.8" fill="#FFFFFF" opacity="0.7"/><circle cx="710" cy="420" r="1.8" fill="#FFFFFF" opacity="0.7"/>
+  <!-- Sun -->
+  <circle cx="48" cy="272" r="78" fill="#F59E0B"/>
+  <circle cx="48" cy="272" r="64" fill="#FACC15"/>
+  <text x="58" y="278" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="800" fill="#78350F">SUN</text>
+  <!-- Orbits arcs -->
+  <line x1="145" y1="120" x2="145" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="195" y1="120" x2="195" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="250" y1="120" x2="250" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="305" y1="120" x2="305" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="405" y1="120" x2="405" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="495" y1="120" x2="495" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="585" y1="120" x2="585" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/><line x1="675" y1="120" x2="675" y2="430" stroke="#334155" stroke-width="1" stroke-dasharray="3 4"/>
+  <!-- Asteroid belt -->
+  <circle cx="352" cy="135" r="2" fill="#94A3B8"/><circle cx="357" cy="151" r="2" fill="#94A3B8"/><circle cx="362" cy="167" r="2" fill="#94A3B8"/><circle cx="352" cy="183" r="2" fill="#94A3B8"/><circle cx="357" cy="199" r="2" fill="#94A3B8"/><circle cx="362" cy="215" r="2" fill="#94A3B8"/><circle cx="352" cy="231" r="2" fill="#94A3B8"/><circle cx="357" cy="247" r="2" fill="#94A3B8"/><circle cx="362" cy="263" r="2" fill="#94A3B8"/><circle cx="352" cy="279" r="2" fill="#94A3B8"/><circle cx="357" cy="295" r="2" fill="#94A3B8"/><circle cx="362" cy="311" r="2" fill="#94A3B8"/><circle cx="352" cy="327" r="2" fill="#94A3B8"/><circle cx="357" cy="343" r="2" fill="#94A3B8"/><circle cx="362" cy="359" r="2" fill="#94A3B8"/><circle cx="352" cy="375" r="2" fill="#94A3B8"/><circle cx="357" cy="391" r="2" fill="#94A3B8"/><circle cx="362" cy="407" r="2" fill="#94A3B8"/>
+  <text x="357" y="454" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="10" fill="#94A3B8">Asteroid Belt</text>
+  <!-- Planets -->
+  <circle cx="145" cy="272" r="9" fill="#9CA3AF"/><text x="145" y="308" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">1. Mercury</text>
+  <circle cx="195" cy="272" r="13" fill="#FDE68A"/><text x="195" y="242" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">2. Venus</text>
+  <circle cx="250" cy="272" r="14" fill="#3B82F6"/><text x="250" y="314" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#93C5FD">3. Earth</text>
+  <circle cx="305" cy="272" r="11" fill="#EF4444"/><text x="305" y="242" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" font-weight="700" fill="#FCA5A5">4. Mars</text>
+  <circle cx="405" cy="272" r="34" fill="#EA580C"/><ellipse cx="405" cy="272" rx="34" ry="8" fill="#FDBA74" opacity="0.45"/><text x="405" y="330" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">5. Jupiter</text>
+  <ellipse cx="495" cy="272" rx="44" ry="12" fill="none" stroke="#FDE68A" stroke-width="5"/><circle cx="495" cy="272" r="26" fill="#EAB308"/><text x="495" y="226" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">6. Saturn</text>
+  <circle cx="585" cy="272" r="19" fill="#67E8F9"/><text x="585" y="318" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">7. Uranus</text>
+  <circle cx="675" cy="272" r="18" fill="#2563EB"/><text x="675" y="236" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">8. Neptune</text>
+  <rect x="130" y="466" width="540" height="24" rx="12" fill="#1E293B"/>
+  <text x="400" y="482" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="11" fill="#CBD5E1">Order from the Sun: Mercury • Venus • Earth • Mars • Jupiter • Saturn • Uranus • Neptune</text>
+</svg>

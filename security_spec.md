@@ -1,23 +1,30 @@
-# EduReach Firestore Security Specification
+# EduReach Security Architecture (Supabase)
 
-## 1. Data Invariants
-1. A `StudentProfile` at `/users/{userId}` can only be read, created, or updated by the authenticated user whose `request.auth.uid == userId` (or a verified admin), and `uid` inside the document must strictly equal `userId`.
-2. A `SavedScholarship` at `/users/{userId}/savedScholarships/{scholarshipId}` requires `userId == request.auth.uid` and `scholarshipId` matching the document ID.
-3. A `LearningProgress` record at `/users/{userId}/learningProgress/{resourceId}` requires `userId == request.auth.uid`, `progressPercent` bounded between `0` and `100`, and `completedLessonIds` bounded to at most 30 string items.
-4. A `StudentNotification` at `/users/{userId}/notifications/{notificationId}` can only be read or marked read by `request.auth.uid == userId`; `userId` and `createdAt` remain immutable.
-5. Catalog collections (`/scholarships/{scholarshipId}` and `/learningResources/{resourceId}`) allow `get` and `list` for signed-in users, and allow writes strictly for verified admins (`email_verified == true`).
-6. No unauthenticated writes or blanket reads of `/users` are permitted.
+## Backend & Identity
+- **Single Backend:** Supabase (Auth, PostgreSQL, Row Level Security, Storage, Realtime, and Edge Functions).
+- **Client Configuration:** Centralized in `src/lib/supabase.ts` and validated by `src/lib/supabaseConfig.ts`.
+  - Requires `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`).
+  - Requires `https://` in production (`http://localhost` / `http://127.0.0.1` permitted only in development).
+  - Refuses initialization if a `sb_secret_*` or `service_role` JWT key is supplied to the browser.
+  - Fails closed to `ConfigRequiredScreen` when configuration is missing or invalid.
+- **Demo Mode:** Strictly gated to development builds (`import.meta.env.DEV && VITE_ENABLE_DEMO_MODE !== 'false'`). Demo mode is disabled in production builds, ignores `?autostart=1` in production, always forces `role: 'student'`, and never exposes an administrator preview.
 
-## 2. Dirty Dozen Adversarial Payloads (Must Return PERMISSION_DENIED)
-1. Unauthenticated read of `/users/student-1` -> DENIED (Master Gate).
-2. Unauthenticated write to `/users/student-1/savedScholarships/sch-1` -> DENIED.
-3. Cross-user PII read: Student B (`uid=userB`) reading `/users/userA` -> DENIED (PII Isolation).
-4. Identity spoofing on create: User A creating `/users/userA` with `uid: "userB"` -> DENIED (`data.uid == userId`).
-5. Shadow field injection on profile create: User A creating `/users/userA` with extra `isAdmin: true` -> DENIED (`hasOnly`).
-6. Value poisoning on profile update: User A setting `fullName` to a 500-character string -> DENIED (`size() <= 100`).
-7. Immutable field mutation: User A updating `createdAt` or `uid` on `/users/userA` -> DENIED (`affectedKeys().hasOnly(...)` + immutability check).
-8. ID poisoning: Writing `/users/userA/savedScholarships/bad$id` -> DENIED (`isValidId`).
-9. Unbounded array exhaustion: Writing `completedLessonIds` with 100 elements -> DENIED (`size() <= 30`).
-10. Progress out-of-range: Writing `progressPercent: 150` -> DENIED (`0 <= progressPercent <= 100`).
-11. Unverified admin spoof: Claiming admin email with `email_verified: false` to write `/scholarships/sch-1` -> DENIED (`email_verified == true`).
-12. Cross-user list query scraping: User B listing `/users/userA/notifications` -> DENIED (`isOwner(userId)`).
+## Authentication & Sessions
+- Uses Supabase Auth with PKCE flow (`flowType: 'pkce'`), automatic token refresh, email verification, password recovery (`PASSWORD_RECOVERY`), and Google OAuth.
+- "Remember me" selects between `localStorage` (persistent) and `sessionStorage` (tab-scoped).
+- Logout and account deletion clear all EduReach user keys (including notifications), signed URL caches, and Supabase auth storage across both `localStorage` and `sessionStorage`.
+- Real authenticated user data is never persisted to `localStorage`.
+
+## Authorization & Roles
+- User roles (`student`, `admin`, `super_admin`) are stored exclusively in `public.user_roles`, not in `profiles` or client-controlled metadata.
+- New signups receive the `student` role via the `handle_new_user()` database trigger; client metadata cannot assign privileged roles.
+- Frontend route/tab checks are UX-only. All administrator reads and mutations execute server-side through the `admin-actions` Supabase Edge Function (`verify_jwt = true`), which verifies the caller's JWT, active `account_status`, and role via `service_role`.
+- Role promotion/demotion (`set_user_role`) and registration gating (`set_registrations_open`) are restricted to `super_admin`.
+- Account deletion executes through the `delete-account` Edge Function (`{ "confirm": "DELETE" }`), preventing deletion of the sole active `super_admin` and cleaning up owned Storage objects.
+
+## Storage & Client Hardening
+- `avatars`, `applications`, and `learning-materials` are private buckets accessed via short-lived signed URLs; `scholarship-images` holds public catalog banners.
+- Durable object references (e.g. `avatars/<uid>/<file>`) are stored in PostgreSQL rather than expiring signed URLs.
+- Uploads validate MIME type and file size against bucket limits; SVG uploads are blocked from learning materials.
+- External and document URLs are validated with `sanitizeHttpUrl` / `sanitizeMediaUrl` (`http:` / `https:` only). Embedded YouTube players use `youtube-nocookie.com` with `sandbox` and `referrerPolicy="strict-origin-when-cross-origin"`.
+- `ErrorBoundary` renders a generic fallback message without exposing raw stack payloads or PII.

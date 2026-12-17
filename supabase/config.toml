@@ -1,0 +1,29 @@
+# EduReach Supabase CLI configuration
+project_id = "edureach"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public"]
+max_rows = 1000
+
+[auth]
+enabled = true
+enable_signup = true
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[functions.admin-actions]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
